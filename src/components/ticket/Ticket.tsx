@@ -149,6 +149,7 @@ export default function Ticket({ sucursal: sucursalId, codigo }: TicketProps) {
           consultando={consultando}
           consultandoManual={consultandoManual}
           onRefrescar={refrescar}
+          token={token ?? null}
         />
       ) : venta.estado === "pagado" ? (
         <EstadoPagado venta={venta} sucursal={sucursal} />

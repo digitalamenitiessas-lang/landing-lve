@@ -79,6 +79,7 @@ const MENSAJES: Partial<Record<CodigoErrorLanding, string>> = {
     "No pudimos tomar el pedido. Esperá unos segundos y probá de nuevo; si sigue pasando, recargá la página.",
   sucursal_desconocida: "Esa sucursal no existe. Elegí una de las dos de la lista.",
   datos_invalidos: "Revisá los datos del pedido.",
+  pago_no_disponible: "Este pedido no se puede pagar online. Pagá por transferencia.",
   opcion_invalida: "Revisá las opciones del pedido.",
 };
 

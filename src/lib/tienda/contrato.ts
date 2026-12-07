@@ -186,6 +186,10 @@ export const VentaPublicaSchema = z.object({
     .object({ monto: z.number().nonnegative(), promo: z.string().nullable() })
     .nullable()
     .optional(),
+  /** Medios de pago online de la sucursal: con mercadopago el ticket ofrece "Pagar con Mercado Pago". */
+  pago_online: z.object({ mercadopago: z.boolean() }).optional(),
+  /** Cómo se pagó (null mientras está pendiente). */
+  pago_metodo: z.enum(["transferencia", "mercadopago"]).nullable().optional(),
 });
 export type ItemVenta = z.infer<typeof ItemVentaSchema>;
 export type VentaPublica = z.infer<typeof VentaPublicaSchema>;
@@ -257,6 +261,14 @@ export const CrearVentaRespuestaSchema = z.object({
 });
 export type CrearVentaRespuesta = z.infer<typeof CrearVentaRespuestaSchema>;
 
+/**
+ * POST {base}/api/tienda/publico/ventas/{codigo}/pago  (header X-Venta-Token)
+ * Body { volver_url } → link al checkout de Mercado Pago de esa venta.
+ */
+export const LinkPagoBodySchema = z.object({ volver_url: z.url() });
+export const LinkPagoRespuestaSchema = z.object({ url: z.url() });
+export type LinkPagoRespuesta = z.infer<typeof LinkPagoRespuestaSchema>;
+
 /** Respuesta 200 de GET /api/tienda/publico/ventas/{codigo} */
 export const ConsultarVentaRespuestaSchema = z.object({
   venta: VentaPublicaSchema,
@@ -274,6 +286,7 @@ export const CODIGOS_ERROR = [
   "producto_no_disponible", // 409: producto inexistente, sin stock o sin precio
   "demasiados_pedidos", // 429: límite de pedidos pendientes por teléfono
   "no_encontrada", // 404: código inexistente o token incorrecto (misma respuesta a propósito)
+  "pago_no_disponible", // 409: la sucursal no cobra online o la venta ya no se puede pagar
   "error_interno", // 500
 ] as const;
 export const CodigoErrorSchema = z.enum(CODIGOS_ERROR);
@@ -295,5 +308,6 @@ export const STATUS_POR_ERROR: Record<CodigoError, number> = {
   producto_no_disponible: 409,
   demasiados_pedidos: 429,
   no_encontrada: 404,
+  pago_no_disponible: 409,
   error_interno: 500,
 };

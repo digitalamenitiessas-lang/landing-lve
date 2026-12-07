@@ -8,6 +8,7 @@ import type { VentaPublica } from "@/lib/tienda/contrato";
 import { formatFechaHora, formatPesos, montoParaTransferir } from "@/lib/formato";
 import { linkWhatsApp, mensajeComprobante } from "@/lib/whatsapp";
 import BotonCopiar from "./BotonCopiar";
+import PagarMercadoPago from "./PagarMercadoPago";
 import { IconoInstagram, IconoWhatsApp } from "./iconos";
 
 type Props = {
@@ -17,6 +18,8 @@ type Props = {
   /** La consulta en curso la pidió el cliente con "Ya pagué, revisar ahora". */
   consultandoManual: boolean;
   onRefrescar: () => void;
+  /** Token del ticket: hace falta para pedir el link de Mercado Pago. */
+  token: string | null;
 };
 
 /** Pendiente de pago: la tarea para el hogar, en cuatro pasos clarísimos. */
@@ -26,7 +29,9 @@ export default function PasosPago({
   consultando,
   consultandoManual,
   onRefrescar,
+  token,
 }: Props) {
+  const conMercadoPago = Boolean(venta.pago_online?.mercadopago && token);
   const { pago, whatsapp } = venta;
   const alias = pago.alias?.trim() || null;
   const cbu = pago.cbu?.trim() || null;
@@ -42,8 +47,19 @@ export default function PasosPago({
         Tarea para el hogar
       </h2>
       <p className="mt-1 text-base text-tinta-suave">
-        Para que tu café quede reservado, hacé estos pasos:
+        {conMercadoPago
+          ? "Para que tu pedido quede reservado, pagalo online o por transferencia:"
+          : "Para que tu café quede reservado, hacé estos pasos:"}
       </p>
+
+      {conMercadoPago && token ? (
+        <>
+          <div className="mt-5">
+            <PagarMercadoPago venta={venta} sucursalId={sucursal.id} token={token} />
+          </div>
+          <p className="a-mano mt-6 text-2xl text-tinta-suave">O por transferencia:</p>
+        </>
+      ) : null}
 
       <ol className="mt-5 space-y-4">
         {/* 1. Alias / CBU */}

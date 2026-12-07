@@ -16,6 +16,8 @@ import { getSucursal, type SucursalId } from "@/config/sucursales";
 import {
   CatalogoSchema,
   ConsultarVentaRespuestaSchema,
+  LinkPagoRespuestaSchema,
+  type LinkPagoRespuesta,
   CONTRATO_VERSION,
   CrearVentaRespuestaSchema,
   ErrorRespuestaSchema,
@@ -278,6 +280,28 @@ export async function crearVenta(
     schema: CrearVentaRespuestaSchema,
     body,
     headers: opts.ipCliente ? { "X-Cliente-IP": opts.ipCliente } : undefined,
+  });
+}
+
+export async function pedirLinkPago(
+  sucursal: SucursalId,
+  codigo: string,
+  token: string,
+  volverUrl: string,
+  opts: { origen: string; ipCliente?: string },
+): Promise<ResultadoSucursal<LinkPagoRespuesta>> {
+  return llamar({
+    sucursal,
+    origen: opts.origen,
+    operacion: `POST ventas/${codigo}/pago`,
+    metodo: "POST",
+    ruta: `/api/tienda/publico/ventas/${encodeURIComponent(codigo)}/pago`,
+    schema: LinkPagoRespuestaSchema,
+    body: { volver_url: volverUrl },
+    headers: {
+      [HEADER_TOKEN_VENTA]: token,
+      ...(opts.ipCliente ? { "X-Cliente-IP": opts.ipCliente } : {}),
+    },
   });
 }
 

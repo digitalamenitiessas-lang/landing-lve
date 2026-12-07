@@ -50,6 +50,9 @@ export type RespuestaCrearVenta =
 
 export type RespuestaConsultarVenta = { ok: true; venta: VentaPublica } | ErrorLanding;
 
+/** POST /api/tienda/{sucursal}/ventas/{codigo}/pago (header X-Venta-Token) */
+export type RespuestaLinkPago = { ok: true; url: string } | ErrorLanding;
+
 export const HEADER_TOKEN_VENTA = "X-Venta-Token";
 
 export function rutaTicket(sucursal: SucursalId, codigo: string, token?: string): string {
