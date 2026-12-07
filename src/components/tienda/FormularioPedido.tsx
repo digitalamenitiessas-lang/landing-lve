@@ -10,6 +10,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Tag,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -53,15 +54,24 @@ import {
   etiquetaValor,
   guardarDatosRecordados,
   leerDatosRecordados,
+  mejorPromo,
   mensajeDeError,
   normalizarOpciones,
+  resumenPromo,
   nuevaClave,
   senalConTimeout,
   valoresVisibles,
   type CampoDato,
   type CampoForm,
   type ErroresCampo,
+  type LineaEstimada,
 } from "./pedido";
+import OtrosProductos, { campoOpcionExtra } from "./OtrosProductos";
+
+const CODIGO_REGEX = /^[A-Z0-9-]{3,30}$/;
+
+/** Solo se llama dentro del envío (no durante el render). */
+const ahora = () => Date.now();
 
 /* ------------------------------------------------------------------ */
 /* Catálogo                                                            */
@@ -145,6 +155,14 @@ function validarCampo(campo: CampoDato, valor: string): string | undefined {
   }
 }
 
+/** Opciones elegidas en texto: "En grano · Sin azúcar". */
+function detalleDe(producto: Producto, elegidas: Record<string, string>): string {
+  return producto.opciones
+    .map((o) => (elegidas[o.id] ? etiquetaValor(o, elegidas[o.id]!) : null))
+    .filter((x): x is string => Boolean(x))
+    .join(" · ");
+}
+
 /* ------------------------------------------------------------------ */
 /* Estética de hoja de cuaderno                                        */
 /* ------------------------------------------------------------------ */
@@ -194,6 +212,10 @@ export default function FormularioPedido() {
   const [catalogos, setCatalogos] = useState<Partial<Record<SucursalId, EstadoCatalogo>>>({});
   const [opciones, setOpciones] = useState<Record<string, string>>({});
   const [cantidad, setCantidad] = useState(1);
+  /** Cantidades de los otros productos (Box, etc.), por id. */
+  const [extras, setExtras] = useState<Record<string, number>>({});
+  const [opcionesExtra, setOpcionesExtra] = useState<Record<string, Record<string, string>>>({});
+  const [codigo, setCodigo] = useState("");
   const [entregaTipo, setEntregaTipo] = useState<"retiro" | "envio">("retiro");
   const [datos, setDatos] = useState<Datos>(DATOS_VACIOS);
   const [recordar, setRecordar] = useState(true);
@@ -301,7 +323,12 @@ export default function FormularioPedido() {
     : null;
   const catalogo = estadoCatalogo?.estado === "listo" ? estadoCatalogo.catalogo : null;
   const producto: Producto | null = catalogo ? elegirProducto(catalogo.productos) : null;
-  const vendiendo = Boolean(catalogo?.venta_habilitada && producto?.disponible);
+  const cafeDisponible = Boolean(producto?.disponible);
+  /** Box y demás: disponibles, con precio y distintos del café. */
+  const otros: Producto[] = catalogo
+    ? catalogo.productos.filter((p) => p.id !== producto?.id && p.disponible && p.precio > 0)
+    : [];
+  const vendiendo = Boolean(catalogo?.venta_habilitada && (cafeDisponible || otros.length > 0));
   const bloqueado = Boolean(catalogo && !vendiendo);
   /** Por qué no se puede comprar: venta pausada, café agotado o todavía sin producto. */
   const motivoBloqueo: "pausada" | "agotado" | "sin-producto" | null =
@@ -319,20 +346,47 @@ export default function FormularioPedido() {
         ? "Agotado en esta sucursal"
         : "Todavía no estamos vendiendo café en esta sucursal";
   const maximo = cantidadMaxima(producto);
-  const cantidadFinal = Math.min(Math.max(cantidad, 1), maximo);
+  // Con otros productos a la venta el café puede quedar en 0 (pedido solo de Box).
+  const minimoCafe = otros.length > 0 ? 0 : 1;
+  const cantidadFinal = cafeDisponible ? Math.min(Math.max(cantidad, minimoCafe), maximo) : 0;
+  const extrasFinales = otros
+    .map((p) => ({
+      producto: p,
+      cantidad: Math.min(Math.max(extras[p.id] ?? 0, 0), cantidadMaxima(p)),
+      opciones: normalizarOpciones(p, opcionesExtra[p.id] ?? {}),
+    }))
+    .filter((x) => x.cantidad > 0);
   const opcionesFinales = normalizarOpciones(producto, opciones);
   // Envío: solo si la sucursal elegida lo ofrece (la 24 puede no tenerlo).
   const envio = catalogo?.envio?.habilitado ? catalogo.envio : null;
   const conEnvio = Boolean(envio) && entregaTipo === "envio";
   const costoEnvio = conEnvio && envio ? envio.costo : 0;
-  const total = producto ? producto.precio * cantidadFinal + costoEnvio : 0;
+  const lineas: (LineaEstimada & { nombre: string; detalle: string })[] = [
+    ...(producto && cantidadFinal > 0
+      ? [
+          {
+            producto_id: producto.id,
+            cantidad: cantidadFinal,
+            precio_unitario: producto.precio,
+            nombre: producto.nombre,
+            detalle: detalleDe(producto, normalizarOpciones(producto, opciones)),
+          },
+        ]
+      : []),
+    ...extrasFinales.map((x) => ({
+      producto_id: x.producto.id,
+      cantidad: x.cantidad,
+      precio_unitario: x.producto.precio,
+      nombre: x.producto.nombre,
+      detalle: detalleDe(x.producto, x.opciones),
+    })),
+  ];
+  const subtotal = lineas.reduce((acc, l) => acc + l.cantidad * l.precio_unitario, 0);
+  const promos = catalogo?.promos ?? [];
+  const promoEstimada = mejorPromo(promos, lineas, costoEnvio);
+  const codigoLimpio = codigo.trim().toUpperCase();
+  const total = Math.max(subtotal + costoEnvio - (promoEstimada?.monto ?? 0), 0);
 
-  const detalleOpciones = producto
-    ? producto.opciones
-        .map((o) => (opcionesFinales[o.id] ? etiquetaValor(o, opcionesFinales[o.id]!) : null))
-        .filter((x): x is string => Boolean(x))
-        .join(" · ")
-    : "";
 
   const estadoParaLectores = !sucursal
     ? ""
@@ -367,8 +421,19 @@ export default function FormularioPedido() {
   };
 
   const cambiarCantidad = (delta: number) => {
-    setCantidad(Math.min(Math.max(cantidadFinal + delta, 1), maximo));
+    setCantidad(Math.min(Math.max(cantidadFinal + delta, minimoCafe), maximo));
     setErrores((prev) => (prev.cantidad ? { ...prev, cantidad: undefined } : prev));
+  };
+
+  const cambiarExtra = (p: Producto, valor: number) => {
+    setExtras((prev) => ({ ...prev, [p.id]: Math.min(Math.max(valor, 0), cantidadMaxima(p)) }));
+    setErrores((prev) => (prev.cantidad ? { ...prev, cantidad: undefined } : prev));
+  };
+
+  const elegirOpcionExtra = (p: Producto, opcion: Opcion, valorId: string) => {
+    setOpcionesExtra((prev) => ({ ...prev, [p.id]: { ...prev[p.id], [opcion.id]: valorId } }));
+    const campo = campoOpcionExtra(p.id, opcion.id);
+    setErrores((prev) => (prev[campo] ? { ...prev, [campo]: undefined } : prev));
   };
 
   const cambiarRecordar = (e: ChangeEvent<HTMLInputElement>) => {
@@ -379,9 +444,11 @@ export default function FormularioPedido() {
   const idDeCampo = (campo: CampoForm): string => {
     if (campo === "sucursal") return f(`suc-${SUCURSALES[0]!.id}`);
     // Nunca un botón deshabilitado: "+" en el máximo no toma el foco.
+    if (campo === "codigo") return f("codigo");
     if (campo === "cantidad") {
+      if (!cafeDisponible) return f("otros-titulo");
       if (cantidadFinal < maximo) return f("mas");
-      return cantidadFinal > 1 ? f("menos") : f("cant-titulo");
+      return cantidadFinal > minimoCafe ? f("menos") : f("cant-titulo");
     }
     if (campo.startsWith("opcion:")) return f(`op-${campo.slice(7)}-0`);
     return f(campo);
@@ -395,12 +462,23 @@ export default function FormularioPedido() {
   function validarTodo(): ErroresCampo {
     const salida: ErroresCampo = {};
     if (!sucursalId) salida.sucursal = "Elegí en qué sucursal lo retirás";
-    if (producto) {
+    if (producto && cantidadFinal > 0) {
       for (const opcion of producto.opciones) {
         if (opcion.requerida && !opcionesFinales[opcion.id]) {
           salida[`opcion:${opcion.id}`] = `Elegí una opción de ${opcion.nombre.toLowerCase()}`;
         }
       }
+    }
+    for (const x of extrasFinales) {
+      for (const opcion of x.producto.opciones) {
+        if (opcion.requerida && !x.opciones[opcion.id]) {
+          salida[campoOpcionExtra(x.producto.id, opcion.id)] = `Elegí una opción de ${opcion.nombre.toLowerCase()}`;
+        }
+      }
+    }
+    if (catalogo && vendiendo && lineas.length === 0) salida.cantidad = "Elegí al menos un producto";
+    if (codigoLimpio && !CODIGO_REGEX.test(codigoLimpio)) {
+      salida.codigo = "Revisá el código: letras, números o guiones";
     }
     const campos: CampoDato[] = ["nombre", "telefono", "email", "nota"];
     if (conEnvio) campos.push("direccion", "referencias");
@@ -419,6 +497,9 @@ export default function FormularioPedido() {
     const orden: CampoForm[] = [
       "sucursal",
       ...(producto?.opciones.map((o) => `opcion:${o.id}` as const) ?? []),
+      "cantidad",
+      ...extrasFinales.flatMap((x) => x.producto.opciones.map((o) => campoOpcionExtra(x.producto.id, o.id))),
+      "codigo",
       "direccion",
       "referencias",
       "nombre",
@@ -433,7 +514,7 @@ export default function FormularioPedido() {
       enfocar(primero);
       return;
     }
-    if (!sucursalId || !producto || !vendiendo) return;
+    if (!sucursalId || !vendiendo || lineas.length === 0) return;
 
     const cliente = {
       nombre: datos.nombre.trim(),
@@ -444,7 +525,13 @@ export default function FormularioPedido() {
       guardarDatosRecordados({ nombre: cliente.nombre, telefono: cliente.telefono, email: cliente.email ?? "" });
     }
 
-    const items = [{ producto_id: producto.id, cantidad: cantidadFinal, opciones: opcionesFinales }];
+    const items = [
+      ...(producto && cantidadFinal > 0
+        ? [{ producto_id: producto.id, cantidad: cantidadFinal, opciones: opcionesFinales }]
+        : []),
+      ...extrasFinales.map((x) => ({ producto_id: x.producto.id, cantidad: x.cantidad, opciones: x.opciones })),
+    ];
+    const codigoPromo = codigoLimpio || undefined;
     const nota = datos.nota.trim() || null;
     // Solo se manda `entrega` si la sucursal hace envíos: así la de la 24 recibe lo mismo de siempre.
     const entrega = envio
@@ -454,7 +541,7 @@ export default function FormularioPedido() {
       : undefined;
     // La clave queda atada al cuerpo: mismo pedido → misma clave (el reintento no
     // duplica); pedido distinto → clave nueva (la sucursal no devuelve la venta vieja).
-    const huella = JSON.stringify({ sucursalId, items, cliente, nota, entrega });
+    const huella = JSON.stringify({ sucursalId, items, cliente, nota, entrega, codigoPromo });
     if (!clave.current || (cuerpoDeClave.current !== null && cuerpoDeClave.current !== huella)) {
       clave.current = nuevaClave();
     }
@@ -465,9 +552,10 @@ export default function FormularioPedido() {
       cliente,
       nota,
       ...(entrega ? { entrega } : {}),
+      ...(codigoPromo ? { codigo_promo: codigoPromo } : {}),
       hp: honeypot.current?.value ?? "",
       // Siempre está seteado al montar; si no, Date.now() hace que el servidor lo trate como envío instantáneo.
-      t0: t0.current ?? Date.now(),
+      t0: t0.current ?? ahora(),
     };
 
     setEnviando(true);
@@ -527,7 +615,11 @@ export default function FormularioPedido() {
     // Si el autocompletado llenó la trampa, el reintento sale limpio (los bots no corren este código).
     if (respuesta.codigo === "solicitud_rechazada" && honeypot.current) honeypot.current.value = "";
     const mensaje = mensajeDeError(respuesta.codigo, respuesta.error);
-    const campo = campoDelServidor(respuesta.campo);
+    const campo = campoDelServidor(
+      respuesta.campo,
+      items.map((i) => i.producto_id),
+      producto?.id ?? null,
+    );
     if (campo) {
       setErrores({ [campo]: mensaje });
       setErrorGeneral("Hay algo para corregir: lo marcamos en rojo.");
@@ -703,7 +795,14 @@ export default function FormularioPedido() {
             </div>
           )}
 
-          {producto && vendiendo && (
+          {producto && vendiendo && !cafeDisponible && (
+            <p className="mb-6 rounded-xl border-2 border-dashed border-tinta/30 bg-white/70 p-4 text-base text-tinta-suave">
+              <span className="font-bold text-tinta">{producto.nombre}</span>: agotado por ahora en esta
+              sucursal. Abajo tenés lo que sí está disponible.
+            </p>
+          )}
+
+          {producto && vendiendo && cafeDisponible && (
             <fieldset disabled={enviando} className="min-w-0 space-y-7">
               <div>
                 <p className="text-xl font-bold text-tinta">
@@ -776,7 +875,7 @@ export default function FormularioPedido() {
                     id={f("menos")}
                     type="button"
                     onClick={() => cambiarCantidad(-1)}
-                    disabled={cantidadFinal <= 1}
+                    disabled={cantidadFinal <= minimoCafe}
                     aria-label="Una bolsa menos"
                     className="grid size-12 place-items-center rounded-full border-2 border-tinta bg-white text-tinta transition-colors hover:bg-tinta hover:text-papel-claro disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-tinta"
                   >
@@ -804,10 +903,54 @@ export default function FormularioPedido() {
                 </div>
                 <p id={f("cant-ayuda")} className="mt-2 text-base text-tinta-suave">
                   Hasta {maximo} por pedido.
+                  {minimoCafe === 0 && " Si solo querés otros productos, dejalo en 0."}
                 </p>
                 {err("cantidad") && <MensajeError id={idErr("cantidad")}>{err("cantidad")}</MensajeError>}
               </div>
             </fieldset>
+          )}
+
+          {vendiendo && otros.length > 0 && (
+            <fieldset disabled={enviando} className="mt-10 min-w-0">
+              <OtrosProductos
+                productos={otros}
+                cantidades={extras}
+                opciones={opcionesExtra}
+                errores={errores}
+                f={f}
+                onCantidad={cambiarExtra}
+                onOpcion={elegirOpcionExtra}
+              />
+              {!cafeDisponible && err("cantidad") && (
+                <MensajeError id={idErr("cantidad")}>{err("cantidad")}</MensajeError>
+              )}
+            </fieldset>
+          )}
+
+          {vendiendo && promos.length > 0 && (
+            <div className="mt-8 rounded-xl border-2 border-verde/50 bg-white/80 p-4">
+              <p className="flex items-center gap-2 text-lg font-bold text-verde">
+                <Tag aria-hidden="true" className="size-5" />
+                Promos de esta sucursal
+              </p>
+              <ul className="mt-2 space-y-1.5 text-base text-tinta">
+                {promos.map((promo) => (
+                  <li key={promo.id}>
+                    <span className="font-semibold">{promo.nombre}</span>
+                    {" · "}
+                    {resumenPromo(promo, formatPesos)}
+                    {promo.producto_id && (
+                      <span className="text-tinta-suave">
+                        {" "}
+                        en {catalogo?.productos.find((p) => p.id === promo.producto_id)?.nombre ?? "un producto"}
+                      </span>
+                    )}
+                    {promo.descripcion && <span className="block text-sm text-tinta-suave">{promo.descripcion}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-sm text-tinta-suave">Se aplica sola la que más te conviene; no se suman.</p>
+            </div>
           )}
         </div>
 
@@ -1022,6 +1165,37 @@ export default function FormularioPedido() {
           />
         </div>
 
+        {/* ---------------- Código de descuento ---------------- */}
+        {vendiendo && catalogo?.acepta_codigos && (
+          <div className="mt-8">
+            <label htmlFor={f("codigo")} className="block text-lg font-bold text-tinta">
+              Código de descuento <span className="text-base font-medium text-tinta-suave">(opcional)</span>
+            </label>
+            <input
+              id={f("codigo")}
+              name="codigo"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={30}
+              disabled={enviando}
+              value={codigo}
+              onChange={(e) => {
+                setCodigo(e.target.value.toUpperCase());
+                if (errores.codigo) setErrores((prev) => ({ ...prev, codigo: undefined }));
+              }}
+              aria-invalid={Boolean(err("codigo"))}
+              aria-describedby={ids(f("codigo-ayuda"), err("codigo") && idErr("codigo"))}
+              className={clsx(INPUT, "mt-2 max-w-xs uppercase tracking-wider")}
+            />
+            <p id={f("codigo-ayuda")} className="mt-1 text-sm text-tinta-suave">
+              Lo validamos al generar el ticket.
+            </p>
+            {err("codigo") && <MensajeError id={idErr("codigo")}>{err("codigo")}</MensajeError>}
+          </div>
+        )}
+
         {/* ---------------- Resumen ---------------- */}
         <section
           aria-labelledby={f("resumen")}
@@ -1030,15 +1204,37 @@ export default function FormularioPedido() {
           <h4 id={f("resumen")} className="titulo-afiche text-2xl text-verde">
             Resumen
           </h4>
-          {producto && vendiendo && sucursal ? (
+          {vendiendo && sucursal && lineas.length > 0 ? (
             <>
-              <p className="mt-3 text-lg font-semibold text-tinta">
-                {cantidadFinal} × {producto.nombre}
-              </p>
-              {detalleOpciones && <p className="text-base text-tinta-suave">{detalleOpciones}</p>}
+              <ul className="mt-3 space-y-2">
+                {lineas.map((l) => (
+                  <li key={l.producto_id} className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-lg font-semibold text-tinta">
+                        {l.cantidad} × {l.nombre}
+                      </p>
+                      {l.detalle && <p className="text-base text-tinta-suave">{l.detalle}</p>}
+                    </div>
+                    <p className="shrink-0 text-lg font-semibold text-tinta tabular-nums">
+                      {formatPesos(l.cantidad * l.precio_unitario)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
               {conEnvio && (
                 <p className="mt-1 text-base text-tinta">
                   Envío: {costoEnvio > 0 ? formatPesos(costoEnvio) : "sin cargo"}
+                </p>
+              )}
+              {promoEstimada && (
+                <p className="mt-1 flex justify-between gap-3 text-base font-semibold text-verde">
+                  <span>Promo: {promoEstimada.promo.nombre}</span>
+                  <span className="tabular-nums">−{formatPesos(promoEstimada.monto)}</span>
+                </p>
+              )}
+              {codigoLimpio && (
+                <p className="mt-1 text-base text-tinta-suave">
+                  Código {codigoLimpio}: el descuento se confirma en el ticket.
                 </p>
               )}
               <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-t-2 border-tinta/15 pt-3">
@@ -1048,8 +1244,7 @@ export default function FormularioPedido() {
                 </output>
               </div>
               <p className="mt-2 text-base text-tinta-suave">
-                Precio de la sucursal {sucursal.nombre}
-                {cantidadFinal > 1 && ` · ${formatPesos(producto.precio)} cada bolsa`}
+                Precios de la sucursal {sucursal.nombre}
               </p>
               <p className="mt-1 text-base text-tinta-suave">
                 {/* La dirección va siempre tal como figura en los afiches (config/sucursales). */}
@@ -1065,7 +1260,11 @@ export default function FormularioPedido() {
             </>
           ) : (
             <p className="a-mano mt-2 text-2xl text-tinta-suave">
-              {sucursal ? "Todavía no hay precio para mostrar." : "Elegí la sucursal para ver el precio"}
+              {!sucursal
+                ? "Elegí la sucursal para ver el precio"
+                : vendiendo
+                  ? "Elegí al menos un producto."
+                  : "Todavía no hay precio para mostrar."}
             </p>
           )}
         </section>

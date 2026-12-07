@@ -30,6 +30,12 @@ export default function Detalle({ venta }: { venta: VentaPublica }) {
             </p>
           </li>
         ) : null}
+        {venta.descuento && venta.descuento.monto > 0 ? (
+          <li className="flex items-start justify-between gap-3 py-2.5 text-verde">
+            <p className="font-semibold">{venta.descuento.promo ? `Descuento: ${venta.descuento.promo}` : "Descuento"}</p>
+            <p className="shrink-0 font-semibold tabular-nums">−{formatPesos(venta.descuento.monto)}</p>
+          </li>
+        ) : null}
       </ul>
       <p className="mt-3 flex items-baseline justify-between gap-3">
         <span className="titulo-afiche text-2xl">Total</span>

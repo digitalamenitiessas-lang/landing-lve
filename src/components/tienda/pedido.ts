@@ -3,20 +3,39 @@
  * mapeo de campos del servidor, opciones y "recordar mis datos".
  */
 import type { CodigoErrorLanding } from "@/lib/tienda/api-landing";
-import type { Opcion, OpcionValor, Producto } from "@/lib/tienda/contrato";
+import type { Opcion, OpcionValor, Producto, PromoPublica } from "@/lib/tienda/contrato";
 
 /* ------------------------------------------------------------------ */
 /* Campos del formulario                                               */
 /* ------------------------------------------------------------------ */
 
 export type CampoDato = "nombre" | "telefono" | "email" | "nota" | "direccion" | "referencias";
-/** Campos con error propio: datos, cantidad, sucursal u `opcion:{id}`. */
-export type CampoForm = CampoDato | "sucursal" | "cantidad" | `opcion:${string}`;
+/**
+ * Campos con error propio: datos, cantidad, sucursal, código de descuento u
+ * `opcion:{id}` (café) / `opcion:x-{producto}-{id}` (otros productos).
+ */
+export type CampoForm = CampoDato | "sucursal" | "cantidad" | "codigo" | `opcion:${string}`;
 export type ErroresCampo = Partial<Record<CampoForm, string>>;
 
-/** Traduce el `campo` que devuelve el servidor al campo del formulario. */
-export function campoDelServidor(campo: string | undefined): CampoForm | null {
+/**
+ * Traduce el `campo` que devuelve el servidor al campo del formulario.
+ * `productos[i]` es el producto del ítem i del pedido; `principal`, el id del café.
+ */
+export function campoDelServidor(
+  campo: string | undefined,
+  productos: readonly string[] = [],
+  principal: string | null = null,
+): CampoForm | null {
   if (!campo) return null;
+  if (campo === "codigo_promo") return "codigo";
+  const item = /^items\.(\d+)\.(cantidad|opciones\.(.+))$/.exec(campo);
+  if (item) {
+    const productoId = productos[Number(item[1])];
+    if (!productoId) return null;
+    const esPrincipal = productoId === principal;
+    if (item[2] === "cantidad") return esPrincipal ? "cantidad" : null;
+    return esPrincipal ? `opcion:${item[3]}` : `opcion:x-${productoId}-${item[3]}`;
+  }
   switch (campo) {
     case "cliente.nombre":
       return "nombre";
@@ -26,16 +45,12 @@ export function campoDelServidor(campo: string | undefined): CampoForm | null {
       return "email";
     case "nota":
       return "nota";
-    case "items.0.cantidad":
-      return "cantidad";
     case "entrega.direccion":
     case "entrega.tipo":
       return "direccion";
     case "entrega.referencias":
       return "referencias";
   }
-  const opcion = /^items\.0\.opciones\.(.+)$/.exec(campo);
-  if (opcion?.[1]) return `opcion:${opcion[1]}`;
   return null;
 }
 
@@ -54,7 +69,7 @@ const MENSAJES: Partial<Record<CodigoErrorLanding, string>> = {
   venta_deshabilitada:
     "Esta sucursal pausó la venta de café por ahora. Probá en la otra o volvé más tarde.",
   producto_no_disponible:
-    "El café no está disponible en esta sucursal en este momento. Probá en la otra o más tarde.",
+    "Algo del pedido se agotó o cambió de precio en esta sucursal. Revisá el pedido y probá de nuevo.",
   demasiados_pedidos:
     "Ya tenés pedidos pendientes con este número. Pagá o esperá a que venzan antes de hacer uno nuevo.",
   // El límite por IP es una ventana de 10 minutos (ventas/route.ts): "un minuto" no alcanza.
@@ -64,7 +79,7 @@ const MENSAJES: Partial<Record<CodigoErrorLanding, string>> = {
     "No pudimos tomar el pedido. Esperá unos segundos y probá de nuevo; si sigue pasando, recargá la página.",
   sucursal_desconocida: "Esa sucursal no existe. Elegí una de las dos de la lista.",
   datos_invalidos: "Revisá los datos del pedido.",
-  opcion_invalida: "Revisá las opciones del café.",
+  opcion_invalida: "Revisá las opciones del pedido.",
 };
 
 export function mensajeDeError(codigo: CodigoErrorLanding | undefined, error?: string): string {
@@ -213,5 +228,68 @@ export function borrarDatosRecordados(): void {
     window.localStorage.removeItem(CLAVE_DATOS);
   } catch {
     /* idem */
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Promos (estimación: el descuento real lo calcula la sucursal)       */
+/* ------------------------------------------------------------------ */
+
+export type LineaEstimada = { producto_id: string; cantidad: number; precio_unitario: number };
+
+/** Misma cuenta que tienda_descuento_promo en la base de la sucursal. */
+export function descuentoPromo(promo: PromoPublica, lineas: readonly LineaEstimada[], costoEnvio: number): number {
+  let unidades = 0;
+  let subtotal = 0;
+  let minimo: number | null = null;
+  for (const l of lineas) {
+    if (promo.producto_id && l.producto_id !== promo.producto_id) continue;
+    unidades += l.cantidad;
+    subtotal += l.cantidad * l.precio_unitario;
+    minimo = minimo === null ? l.precio_unitario : Math.min(minimo, l.precio_unitario);
+  }
+  if (unidades === 0 || unidades < promo.min_unidades) return 0;
+  switch (promo.tipo) {
+    case "porcentaje":
+      return Math.round(((subtotal * promo.valor) / 100) * 100) / 100;
+    case "monto":
+      return Math.min(promo.valor, subtotal);
+    case "envio_gratis":
+      return costoEnvio;
+    case "lleva_paga": {
+      const lleva = promo.lleva ?? 0;
+      const paga = promo.paga ?? 0;
+      if (lleva <= 0 || paga >= lleva) return 0;
+      return Math.floor(unidades / lleva) * (lleva - paga) * (minimo ?? 0);
+    }
+  }
+}
+
+/** La promo automática que más descuenta (no se acumulan). */
+export function mejorPromo(
+  promos: readonly PromoPublica[],
+  lineas: readonly LineaEstimada[],
+  costoEnvio: number,
+): { promo: PromoPublica; monto: number } | null {
+  let mejor: { promo: PromoPublica; monto: number } | null = null;
+  for (const promo of promos) {
+    const monto = descuentoPromo(promo, lineas, costoEnvio);
+    if (monto > 0 && (!mejor || monto > mejor.monto)) mejor = { promo, monto };
+  }
+  return mejor;
+}
+
+/** "20% off", "2x1", "Envío gratis", "$ 1.000 menos". */
+export function resumenPromo(promo: PromoPublica, formatear: (n: number) => string): string {
+  const desde = promo.min_unidades > 1 ? ` llevando ${promo.min_unidades} o más` : "";
+  switch (promo.tipo) {
+    case "porcentaje":
+      return `${promo.valor}% de descuento${desde}`;
+    case "monto":
+      return `${formatear(promo.valor)} de descuento${desde}`;
+    case "envio_gratis":
+      return `Envío sin cargo${desde}`;
+    case "lleva_paga":
+      return `Llevás ${promo.lleva}, pagás ${promo.paga}`;
   }
 }

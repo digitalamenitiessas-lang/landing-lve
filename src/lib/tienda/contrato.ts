@@ -67,6 +67,8 @@ export const ProductoSchema = z.object({
   disponible: z.boolean(),
   opciones: z.array(OpcionSchema),
   max_por_pedido: z.number().int().positive(),
+  /** Foto del producto (URL pública https). Opcional: el café usa su bolsa dibujada. */
+  imagen_url: z.string().nullable().optional(),
 });
 
 export const DatosPagoSchema = z.object({
@@ -93,6 +95,25 @@ export const DatosEnvioSchema = z.object({
   indicaciones: z.string().nullable(),
 });
 
+export const TIPOS_PROMO = ["porcentaje", "monto", "envio_gratis", "lleva_paga"] as const;
+
+/** Promo automática vigente (las que van con código no se listan). */
+export const PromoPublicaSchema = z.object({
+  id: z.string().min(1),
+  nombre: z.string().min(1),
+  descripcion: z.string().nullable(),
+  tipo: z.enum(TIPOS_PROMO),
+  /** % (porcentaje) o pesos (monto). */
+  valor: z.number().nonnegative(),
+  lleva: z.number().int().nullable(),
+  paga: z.number().int().nullable(),
+  /** null = vale para todo el pedido. */
+  producto_id: z.string().nullable(),
+  min_unidades: z.number().int().nonnegative(),
+  hasta: z.string().nullable(),
+});
+export type PromoPublica = z.infer<typeof PromoPublicaSchema>;
+
 export const CatalogoSchema = z.object({
   version: z.literal(CONTRATO_VERSION),
   /** Interruptor general de la sucursal: si es false no se aceptan ventas. */
@@ -105,6 +126,10 @@ export const CatalogoSchema = z.object({
   whatsapp: z.string().regex(/^\d{10,15}$/).nullable(),
   retiro: DatosRetiroSchema,
   envio: DatosEnvioSchema.optional(),
+  /** Promos automáticas vigentes. El descuento lo calcula la sucursal al crear la venta. */
+  promos: z.array(PromoPublicaSchema).optional(),
+  /** Hay códigos de descuento vigentes: se muestra el campo para escribirlo. */
+  acepta_codigos: z.boolean().optional(),
   /** Horas que se reserva un pedido sin pagar antes de cancelarse. */
   vencimiento_horas: z.number().int().positive(),
 });
@@ -155,6 +180,11 @@ export const VentaPublicaSchema = z.object({
       seguimiento_url: z.string().nullable(),
       enviado_at: z.string().nullable(),
     })
+    .optional(),
+  /** Descuento aplicado (promo o código); el total ya lo tiene restado. */
+  descuento: z
+    .object({ monto: z.number().nonnegative(), promo: z.string().nullable() })
+    .nullable()
     .optional(),
 });
 export type ItemVenta = z.infer<typeof ItemVentaSchema>;
@@ -207,6 +237,13 @@ export const CrearVentaBodySchema = z.object({
   origen: z.literal("landing"),
   /** Sin entrega: retiro en el local. Solo se manda si la sucursal hace envíos. */
   entrega: EntregaSchema.optional(),
+  /** Código de descuento que escribió el cliente. */
+  codigo_promo: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9-]{3,30}$/, "Revisá el código: letras, números o guiones")
+    .optional(),
 });
 export type ItemPedido = z.infer<typeof ItemPedidoSchema>;
 export type Cliente = z.infer<typeof ClienteSchema>;
