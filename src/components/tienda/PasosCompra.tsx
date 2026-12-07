@@ -4,23 +4,23 @@ type Paso = { titulo: string; detalle: string; Icono: LucideIcon };
 
 const PASOS: readonly Paso[] = [
   {
-    titulo: "Elegí sucursal y molienda",
-    detalle: "En grano o molido para tu cafetera, en la sucursal que te quede cómoda.",
+    titulo: "Elegí sucursal y productos",
+    detalle: "El café en grano o molido para tu cafetera, el Box y lo que tengamos en la tienda.",
     Icono: Store,
   },
   {
-    titulo: "Transferí el monto exacto al alias de la sucursal",
-    detalle: "En el ticket te mostramos el alias y el monto, listos para copiar.",
+    titulo: "Pagalo desde tu ticket",
+    detalle: "Ahí tenés el monto y cómo pagarlo, listo para copiar o con un toque.",
     Icono: Landmark,
   },
   {
-    titulo: "Mandanos el comprobante por WhatsApp",
-    detalle: "El mensaje ya va armado: solo adjuntás el comprobante.",
+    titulo: "Si transferís, mandanos el comprobante",
+    detalle: "Por WhatsApp, con el mensaje ya armado: solo adjuntás la captura.",
     Icono: MessageCircle,
   },
   {
-    titulo: "Cuando lo marcamos como pagado, pasá a retirarlo",
-    detalle: "Tu ticket se actualiza solo. Pasás con el código del pedido y te lo llevás.",
+    titulo: "Retiralo o recibilo",
+    detalle: "Tu ticket se actualiza solo: te avisa cuando está pagado y cuando sale el envío.",
     Icono: ShoppingBag,
   },
 ];

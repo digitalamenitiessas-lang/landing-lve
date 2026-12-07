@@ -130,6 +130,8 @@ export const CatalogoSchema = z.object({
   promos: z.array(PromoPublicaSchema).optional(),
   /** Hay códigos de descuento vigentes: se muestra el campo para escribirlo. */
   acepta_codigos: z.boolean().optional(),
+  /** Medios de pago online de la sucursal (además de la transferencia). */
+  pago_online: z.object({ mercadopago: z.boolean() }).optional(),
   /** Horas que se reserva un pedido sin pagar antes de cancelarse. */
   vencimiento_horas: z.number().int().positive(),
 });

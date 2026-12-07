@@ -54,8 +54,10 @@ import {
   etiquetaValor,
   guardarDatosRecordados,
   leerDatosRecordados,
+  etiquetaPromo,
   mejorPromo,
   mensajeDeError,
+  promosDe,
   normalizarOpciones,
   resumenPromo,
   nuevaClave,
@@ -235,6 +237,10 @@ export default function FormularioPedido() {
   const t0 = useRef<number | null>(null);
   const honeypot = useRef<HTMLInputElement>(null);
   const formulario = useRef<HTMLFormElement>(null);
+  /** Botón y aclaraciones del final: mientras no se ven, el celular muestra la barra con el total. */
+  const zonaEnvio = useRef<HTMLDivElement>(null);
+  const [formVisible, setFormVisible] = useState(false);
+  const [envioVisible, setEnvioVisible] = useState(false);
   /** Copia de `enviando` para los listeners (sus closures no ven el estado actual). */
   const enviandoRef = useRef(false);
   const catalogoEnCurso = useRef(new Set<SucursalId>());
@@ -258,6 +264,22 @@ export default function FormularioPedido() {
       document.getElementById(f("error-general"))?.focus();
     }
   });
+
+  // Barra fija del celular: solo con el formulario en pantalla y el botón todavía fuera de vista.
+  useEffect(() => {
+    const form = formulario.current;
+    const zona = zonaEnvio.current;
+    if (!form || !zona || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver((entradas) => {
+      for (const e of entradas) {
+        if (e.target === form) setFormVisible(e.isIntersecting);
+        if (e.target === zona) setEnvioVisible(e.isIntersecting);
+      }
+    });
+    obs.observe(form);
+    obs.observe(zona);
+    return () => obs.disconnect();
+  }, []);
 
   const cargarCatalogo = useCallback((id: SucursalId, forzar = false) => {
     if (catalogoEnCurso.current.has(id)) return;
@@ -461,7 +483,7 @@ export default function FormularioPedido() {
 
   function validarTodo(): ErroresCampo {
     const salida: ErroresCampo = {};
-    if (!sucursalId) salida.sucursal = "Elegí en qué sucursal lo retirás";
+    if (!sucursalId) salida.sucursal = "Elegí la sucursal";
     if (producto && cantidadFinal > 0) {
       for (const opcion of producto.opciones) {
         if (opcion.requerida && !opcionesFinales[opcion.id]) {
@@ -671,7 +693,7 @@ export default function FormularioPedido() {
       <div className="py-9 pr-4 pl-[calc(var(--margen)+0.9rem)] sm:py-11 sm:pr-9">
         <p className="a-mano text-xl text-tinta-suave">Cuaderno de comunicaciones</p>
         <h3 id={f("titulo")} className="titulo-afiche mt-1 text-4xl text-rojo-oscuro sm:text-5xl">
-          Pedido de café
+          Hacé tu pedido
         </h3>
 
         {/* ---------------- Sucursal ---------------- */}
@@ -681,7 +703,7 @@ export default function FormularioPedido() {
           className="mt-8"
           aria-describedby={ids(err("sucursal") && idErr("sucursal"))}
         >
-          <legend className="text-xl font-bold text-tinta">¿Dónde lo retirás?</legend>
+          <legend className="text-xl font-bold text-tinta">¿De qué sucursal?</legend>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {SUCURSALES.map((s) => (
               <label
@@ -805,6 +827,15 @@ export default function FormularioPedido() {
           {producto && vendiendo && cafeDisponible && (
             <fieldset disabled={enviando} className="min-w-0 space-y-7">
               <div>
+                {promosDe(promos, producto.id).map((promo) => (
+                  <span
+                    key={promo.id}
+                    title={promo.nombre}
+                    className="mb-2 mr-1.5 inline-block -rotate-2 rounded bg-rojo px-2 py-0.5 text-base font-bold text-white"
+                  >
+                    {etiquetaPromo(promo, formatPesos)} · {promo.nombre}
+                  </span>
+                ))}
                 <p className="text-xl font-bold text-tinta">
                   {producto.nombre}
                   {producto.presentacion && (
@@ -920,6 +951,7 @@ export default function FormularioPedido() {
                 f={f}
                 onCantidad={cambiarExtra}
                 onOpcion={elegirOpcionExtra}
+                promos={promos}
               />
               {!cafeDisponible && err("cantidad") && (
                 <MensajeError id={idErr("cantidad")}>{err("cantidad")}</MensajeError>
@@ -1283,7 +1315,7 @@ export default function FormularioPedido() {
           </p>
         )}
 
-        <div className="mt-6">
+        <div ref={zonaEnvio} className="mt-6">
           <button
             type="submit"
             disabled={enviando || Boolean(sucursal && !vendiendo)}
@@ -1300,13 +1332,14 @@ export default function FormularioPedido() {
             )}
           </button>
           <p id={f("aclaracion")} className="mt-3 text-base text-tinta-suave">
-            Todavía no pagás nada: en el ticket te damos el alias y el monto exacto.
+            {catalogo?.pago_online?.mercadopago
+              ? "Todavía no pagás nada: en el ticket pagás con Mercado Pago o por transferencia."
+              : "Todavía no pagás nada: en el ticket te damos el alias y el monto exacto."}
             {catalogo && vendiendo && (
               <>
                 {" "}
-                Tenés {catalogo.vencimiento_horas}{" "}
-                {catalogo.vencimiento_horas === 1 ? "hora" : "horas"} para transferir y mandarnos el
-                comprobante.
+                Te lo reservamos {catalogo.vencimiento_horas}{" "}
+                {catalogo.vencimiento_horas === 1 ? "hora" : "horas"} para que lo pagues.
               </>
             )}
           </p>
@@ -1327,6 +1360,31 @@ export default function FormularioPedido() {
           </p>
         </div>
       </div>
+
+      {vendiendo && lineas.length > 0 && formVisible && !envioVisible && !enviando && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-tinta/20 bg-papel-claro/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_20px_-12px_rgb(0_0_0/0.4)] backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-tinta-suave">
+                {lineas.reduce((acc, l) => acc + l.cantidad, 0)}{" "}
+                {lineas.reduce((acc, l) => acc + l.cantidad, 0) === 1 ? "producto" : "productos"}
+                {promoEstimada ? " · con promo" : ""}
+              </p>
+              <p className="titulo-afiche text-3xl leading-none text-rojo-oscuro tabular-nums">{formatPesos(total)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                zonaEnvio.current?.scrollIntoView({ behavior: reducir ? "instant" : "smooth", block: "center" });
+              }}
+              className="boton boton-rojo shrink-0 px-5 text-lg"
+            >
+              Continuar
+            </button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

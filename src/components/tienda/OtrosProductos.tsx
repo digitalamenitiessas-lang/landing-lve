@@ -4,9 +4,9 @@ import clsx from "clsx";
 import { Check, CircleAlert, Minus, Package, Plus } from "lucide-react";
 
 import { formatPesos } from "@/lib/formato";
-import type { Opcion, Producto } from "@/lib/tienda/contrato";
+import type { Opcion, Producto, PromoPublica } from "@/lib/tienda/contrato";
 
-import { cantidadMaxima, valoresVisibles, type CampoForm, type ErroresCampo } from "./pedido";
+import { cantidadMaxima, etiquetaPromo, promosDe, valoresVisibles, type CampoForm, type ErroresCampo } from "./pedido";
 
 /** Campo de error de una opción de un producto que no es el café. */
 export const campoOpcionExtra = (productoId: string, opcionId: string): CampoForm =>
@@ -20,6 +20,7 @@ type Props = {
   cantidades: Record<string, number>;
   opciones: Record<string, Record<string, string>>;
   errores: ErroresCampo;
+  promos: readonly PromoPublica[];
   /** Arma ids únicos del formulario. */
   f: (nombre: string) => string;
   onCantidad: (producto: Producto, cantidad: number) => void;
@@ -27,7 +28,7 @@ type Props = {
 };
 
 /** Box y demás productos de la sucursal, con foto, precio y cantidad (0 = no lo lleva). */
-export default function OtrosProductos({ productos, cantidades, opciones, errores, f, onCantidad, onOpcion }: Props) {
+export default function OtrosProductos({ productos, cantidades, opciones, errores, promos, f, onCantidad, onOpcion }: Props) {
   if (productos.length === 0) return null;
   return (
     <section aria-labelledby={f("otros-titulo")} className="space-y-4">
@@ -63,6 +64,15 @@ export default function OtrosProductos({ productos, cantidades, opciones, errore
               )}
               <div className="flex flex-1 flex-col gap-3 p-4">
                 <div>
+                  {promosDe(promos, p.id).map((promo) => (
+                    <span
+                      key={promo.id}
+                      title={promo.nombre}
+                      className="mb-1.5 mr-1.5 inline-block -rotate-2 rounded bg-rojo px-2 py-0.5 text-sm font-bold text-white"
+                    >
+                      {etiquetaPromo(promo, formatPesos)}
+                    </span>
+                  ))}
                   <p className="text-lg font-bold text-tinta">
                     {p.nombre}
                     {p.presentacion && (

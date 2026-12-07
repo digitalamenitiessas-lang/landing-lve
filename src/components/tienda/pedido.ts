@@ -280,6 +280,25 @@ export function mejorPromo(
   return mejor;
 }
 
+/** Etiqueta corta para la tarjeta del producto: "−20%", "3x2", "Envío gratis". */
+export function etiquetaPromo(promo: PromoPublica, formatear: (n: number) => string): string {
+  switch (promo.tipo) {
+    case "porcentaje":
+      return `−${promo.valor}%`;
+    case "monto":
+      return `−${formatear(promo.valor)}`;
+    case "envio_gratis":
+      return "Envío gratis";
+    case "lleva_paga":
+      return `${promo.lleva}x${promo.paga}`;
+  }
+}
+
+/** Promos que nombran a un producto (las de todo el pedido van en el cuadro de promos). */
+export function promosDe(promos: readonly PromoPublica[], productoId: string): PromoPublica[] {
+  return promos.filter((p) => p.producto_id === productoId);
+}
+
 /** "20% off", "2x1", "Envío gratis", "$ 1.000 menos". */
 export function resumenPromo(promo: PromoPublica, formatear: (n: number) => string): string {
   const desde = promo.min_unidades > 1 ? ` llevando ${promo.min_unidades} o más` : "";

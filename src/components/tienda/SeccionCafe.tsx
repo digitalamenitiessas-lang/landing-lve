@@ -28,8 +28,9 @@ export default function SeccionCafe() {
             <span className="h-1.5 w-3 bg-celeste" />
           </div>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-tinta-suave sm:text-xl">
-            Nuestro café, en grano o molido a tu gusto, en bolsa de 1/4 kg. Lo pedís acá, lo pagás
-            por transferencia y lo retirás en la sucursal que elijas.
+            Nuestro café en bolsa de 1/4 kg, en grano o molido a tu gusto, y lo que tengamos en la
+            tienda. Lo pedís acá, lo pagás desde el ticket y lo retirás en la sucursal (o, donde
+            hay envío, te lo mandamos a tu casa).
           </p>
         </header>
 
