@@ -9,7 +9,7 @@ import type { Opcion, OpcionValor, Producto } from "@/lib/tienda/contrato";
 /* Campos del formulario                                               */
 /* ------------------------------------------------------------------ */
 
-export type CampoDato = "nombre" | "telefono" | "email" | "nota";
+export type CampoDato = "nombre" | "telefono" | "email" | "nota" | "direccion" | "referencias";
 /** Campos con error propio: datos, cantidad, sucursal u `opcion:{id}`. */
 export type CampoForm = CampoDato | "sucursal" | "cantidad" | `opcion:${string}`;
 export type ErroresCampo = Partial<Record<CampoForm, string>>;
@@ -28,6 +28,11 @@ export function campoDelServidor(campo: string | undefined): CampoForm | null {
       return "nota";
     case "items.0.cantidad":
       return "cantidad";
+    case "entrega.direccion":
+    case "entrega.tipo":
+      return "direccion";
+    case "entrega.referencias":
+      return "referencias";
   }
   const opcion = /^items\.0\.opciones\.(.+)$/.exec(campo);
   if (opcion?.[1]) return `opcion:${opcion[1]}`;

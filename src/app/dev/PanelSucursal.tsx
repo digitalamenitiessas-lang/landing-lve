@@ -25,6 +25,7 @@ type Props = {
 const ETIQUETA_ESTADO: Record<EstadoVenta, string> = {
   pendiente_pago: "Pendiente de pago",
   pagado: "Pagado",
+  en_camino: "En camino",
   retirado: "Retirado",
   cancelado: "Cancelado",
 };
@@ -32,6 +33,7 @@ const ETIQUETA_ESTADO: Record<EstadoVenta, string> = {
 const CLASE_ESTADO: Record<EstadoVenta, string> = {
   pendiente_pago: "bg-sol text-tinta",
   pagado: "bg-verde text-white",
+  en_camino: "bg-celeste text-tinta",
   retirado: "bg-celeste-claro text-tinta",
   cancelado: "bg-papel-oscuro text-tinta-suave",
 };

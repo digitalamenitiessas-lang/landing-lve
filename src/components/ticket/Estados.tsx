@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Clock, MapPin } from "lucide-react";
+import { Bike, Clock, ExternalLink, MapPin } from "lucide-react";
 import { INSTAGRAM_URL, type Sucursal } from "@/config/sucursales";
 import type { VentaPublica } from "@/lib/tienda/contrato";
 import { formatFechaHora } from "@/lib/formato";
@@ -82,6 +82,22 @@ function normalizar(s: string): string {
 }
 
 export function EstadoPagado({ venta, sucursal }: { venta: VentaPublica; sucursal: Sucursal }) {
+  if (venta.entrega?.tipo === "envio") {
+    return (
+      <section aria-labelledby="titulo-pagado" className="mt-8">
+        <h2 id="titulo-pagado" className="titulo-afiche text-4xl text-verde sm:text-5xl">
+          ¡Listo, ya está pago!
+        </h2>
+        <p className="a-mano mt-1 text-2xl text-tinta-suave">
+          Estamos preparando tu envío desde {sucursal.nombre}.
+        </p>
+        <p className="mt-3 text-lg">
+          Cuando salga, esta página te muestra el link para seguirlo. Si tenés alguna duda, escribinos
+          con tu código <span className="font-semibold">{venta.codigo}</span>.
+        </p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="titulo-pagado" className="mt-8">
       <h2 id="titulo-pagado" className="titulo-afiche text-4xl text-verde sm:text-5xl">
@@ -103,7 +119,41 @@ export function EstadoPagado({ venta, sucursal }: { venta: VentaPublica; sucursa
   );
 }
 
+export function EstadoEnCamino({ venta }: { venta: VentaPublica }) {
+  const link = venta.entrega?.seguimiento_url;
+  return (
+    <section aria-labelledby="titulo-en-camino" className="mt-8">
+      <h2 id="titulo-en-camino" className="titulo-afiche text-4xl text-verde sm:text-5xl">
+        ¡Tu pedido está en camino!
+      </h2>
+      <p className="mt-2 text-lg">
+        {venta.entrega?.enviado_at ? (
+          <>
+            Salió el{" "}
+            <time dateTime={venta.entrega.enviado_at}>{formatFechaHora(venta.entrega.enviado_at)}</time>.{" "}
+          </>
+        ) : null}
+        Tené el teléfono a mano: el repartidor te puede llamar al llegar.
+      </p>
+      {link ? (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="boton boton-tinta mt-4 w-full bg-papel-claro sm:w-auto"
+        >
+          <Bike className="size-5" aria-hidden="true" />
+          Seguir el envío
+          <ExternalLink className="size-4" aria-hidden="true" />
+          <span className="sr-only"> (se abre en otra pestaña)</span>
+        </a>
+      ) : null}
+    </section>
+  );
+}
+
 export function EstadoRetirado({ venta }: { venta: VentaPublica }) {
+  const envio = venta.entrega?.tipo === "envio";
   return (
     <section aria-labelledby="titulo-retirado" className="mt-8">
       <h2 id="titulo-retirado" className="titulo-afiche text-4xl text-rojo-oscuro sm:text-5xl">
@@ -112,7 +162,7 @@ export function EstadoRetirado({ venta }: { venta: VentaPublica }) {
       <p className="mt-2 text-lg">
         {venta.retirado_at ? (
           <>
-            Retiraste tu café el{" "}
+            {envio ? "Te llegó el pedido el" : "Retiraste tu café el"}{" "}
             <time dateTime={venta.retirado_at}>{formatFechaHora(venta.retirado_at)}</time>.{" "}
           </>
         ) : null}

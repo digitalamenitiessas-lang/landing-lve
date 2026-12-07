@@ -22,6 +22,14 @@ export default function Detalle({ venta }: { venta: VentaPublica }) {
             <p className="shrink-0 font-semibold tabular-nums">{formatPesos(item.subtotal)}</p>
           </li>
         ))}
+        {venta.entrega?.tipo === "envio" ? (
+          <li className="flex items-start justify-between gap-3 py-2.5">
+            <p className="font-semibold">Envío a domicilio</p>
+            <p className="shrink-0 font-semibold tabular-nums">
+              {venta.entrega.costo_envio > 0 ? formatPesos(venta.entrega.costo_envio) : "Sin cargo"}
+            </p>
+          </li>
+        ) : null}
       </ul>
       <p className="mt-3 flex items-baseline justify-between gap-3">
         <span className="titulo-afiche text-2xl">Total</span>

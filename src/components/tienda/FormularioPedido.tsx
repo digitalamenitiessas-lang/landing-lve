@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import {
+  Bike,
   Check,
   CircleAlert,
   LoaderCircle,
@@ -111,7 +112,7 @@ async function pedirCatalogo(id: SucursalId, fresco = false): Promise<EstadoCata
 /* ------------------------------------------------------------------ */
 
 type Datos = Record<CampoDato, string>;
-const DATOS_VACIOS: Datos = { nombre: "", telefono: "", email: "", nota: "" };
+const DATOS_VACIOS: Datos = { nombre: "", telefono: "", email: "", nota: "", direccion: "", referencias: "" };
 
 function primerMensaje(
   resultado: { success: true } | { success: false; error: { issues: { code: string; message: string }[] } },
@@ -136,6 +137,11 @@ function validarCampo(campo: CampoDato, valor: string): string | undefined {
       return primerMensaje(ClienteSchema.shape.email.safeParse(limpio), "Revisá el email");
     case "nota":
       return limpio.length > 300 ? "La nota puede tener hasta 300 caracteres" : undefined;
+    case "direccion":
+      if (limpio.length < 5) return "Escribí la dirección: calle, número y barrio";
+      return limpio.length > 200 ? "Es muy larga: hasta 200 caracteres" : undefined;
+    case "referencias":
+      return limpio.length > 200 ? "Hasta 200 caracteres" : undefined;
   }
 }
 
@@ -188,6 +194,7 @@ export default function FormularioPedido() {
   const [catalogos, setCatalogos] = useState<Partial<Record<SucursalId, EstadoCatalogo>>>({});
   const [opciones, setOpciones] = useState<Record<string, string>>({});
   const [cantidad, setCantidad] = useState(1);
+  const [entregaTipo, setEntregaTipo] = useState<"retiro" | "envio">("retiro");
   const [datos, setDatos] = useState<Datos>(DATOS_VACIOS);
   const [recordar, setRecordar] = useState(true);
   const [errores, setErrores] = useState<ErroresCampo>({});
@@ -314,7 +321,11 @@ export default function FormularioPedido() {
   const maximo = cantidadMaxima(producto);
   const cantidadFinal = Math.min(Math.max(cantidad, 1), maximo);
   const opcionesFinales = normalizarOpciones(producto, opciones);
-  const total = producto ? producto.precio * cantidadFinal : 0;
+  // Envío: solo si la sucursal elegida lo ofrece (la 24 puede no tenerlo).
+  const envio = catalogo?.envio?.habilitado ? catalogo.envio : null;
+  const conEnvio = Boolean(envio) && entregaTipo === "envio";
+  const costoEnvio = conEnvio && envio ? envio.costo : 0;
+  const total = producto ? producto.precio * cantidadFinal + costoEnvio : 0;
 
   const detalleOpciones = producto
     ? producto.opciones
@@ -391,7 +402,9 @@ export default function FormularioPedido() {
         }
       }
     }
-    for (const campo of ["nombre", "telefono", "email", "nota"] as const) {
+    const campos: CampoDato[] = ["nombre", "telefono", "email", "nota"];
+    if (conEnvio) campos.push("direccion", "referencias");
+    for (const campo of campos) {
       const error = validarCampo(campo, datos[campo]);
       if (error) salida[campo] = error;
     }
@@ -406,6 +419,8 @@ export default function FormularioPedido() {
     const orden: CampoForm[] = [
       "sucursal",
       ...(producto?.opciones.map((o) => `opcion:${o.id}` as const) ?? []),
+      "direccion",
+      "referencias",
       "nombre",
       "telefono",
       "email",
@@ -431,9 +446,15 @@ export default function FormularioPedido() {
 
     const items = [{ producto_id: producto.id, cantidad: cantidadFinal, opciones: opcionesFinales }];
     const nota = datos.nota.trim() || null;
+    // Solo se manda `entrega` si la sucursal hace envíos: así la de la 24 recibe lo mismo de siempre.
+    const entrega = envio
+      ? conEnvio
+        ? { tipo: "envio" as const, direccion: datos.direccion.trim(), referencias: datos.referencias.trim() || null }
+        : { tipo: "retiro" as const, direccion: null, referencias: null }
+      : undefined;
     // La clave queda atada al cuerpo: mismo pedido → misma clave (el reintento no
     // duplica); pedido distinto → clave nueva (la sucursal no devuelve la venta vieja).
-    const huella = JSON.stringify({ sucursalId, items, cliente, nota });
+    const huella = JSON.stringify({ sucursalId, items, cliente, nota, entrega });
     if (!clave.current || (cuerpoDeClave.current !== null && cuerpoDeClave.current !== huella)) {
       clave.current = nuevaClave();
     }
@@ -443,6 +464,7 @@ export default function FormularioPedido() {
       items,
       cliente,
       nota,
+      ...(entrega ? { entrega } : {}),
       hp: honeypot.current?.value ?? "",
       // Siempre está seteado al montar; si no, Date.now() hace que el servidor lo trate como envío instantáneo.
       t0: t0.current ?? Date.now(),
@@ -789,6 +811,95 @@ export default function FormularioPedido() {
           )}
         </div>
 
+        {/* ---------------- Entrega (solo si la sucursal hace envíos) ---------------- */}
+        {envio && (
+          <fieldset disabled={bloqueado || enviando} className="mt-10 space-y-4">
+            <legend className="titulo-afiche text-3xl text-verde">¿Cómo lo recibís?</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(["retiro", "envio"] as const).map((tipo) => (
+                <label
+                  key={tipo}
+                  className={clsx(
+                    "flex min-h-20 cursor-pointer flex-col rounded-xl border-2 bg-papel-claro/95 p-4 transition-[border-color,box-shadow,background-color]",
+                    "border-tinta/30 hover:border-tinta/60",
+                    "has-checked:border-verde has-checked:bg-white has-checked:shadow-[0_4px_0_var(--color-verde)]",
+                    FOCO_TARJETA,
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="entrega"
+                    value={tipo}
+                    checked={entregaTipo === tipo}
+                    onChange={() => setEntregaTipo(tipo)}
+                    className="sr-only"
+                  />
+                  <span className="flex items-center gap-2 text-lg font-bold text-tinta">
+                    {tipo === "retiro" ? (
+                      <MapPin aria-hidden="true" className="size-5 shrink-0" />
+                    ) : (
+                      <Bike aria-hidden="true" className="size-5 shrink-0" />
+                    )}
+                    {tipo === "retiro" ? "Lo retiro en el local" : "Que me lo manden"}
+                  </span>
+                  <span className="mt-1 text-base text-tinta-suave">
+                    {tipo === "retiro"
+                      ? `En ${sucursal?.direccion ?? "la sucursal"}, sin cargo`
+                      : `${envio.costo > 0 ? `${formatPesos(envio.costo)} de envío` : "Envío sin cargo"}${envio.zona ? ` · ${envio.zona}` : ""}`}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {envio.indicaciones && <p className="text-base text-tinta-suave">{envio.indicaciones}</p>}
+
+            {conEnvio && (
+              <>
+                <div>
+                  <label htmlFor={f("direccion")} className="block text-lg font-bold text-tinta">
+                    Dirección de entrega
+                  </label>
+                  <p id={f("direccion-ayuda")} className="mt-0.5 text-base text-tinta-suave">
+                    Calle, número, piso o depto y barrio
+                  </p>
+                  <input
+                    id={f("direccion")}
+                    name="direccion"
+                    type="text"
+                    autoComplete="street-address"
+                    maxLength={200}
+                    value={datos.direccion}
+                    onChange={cambiarDato("direccion")}
+                    onBlur={salirDeDato("direccion")}
+                    aria-invalid={Boolean(err("direccion"))}
+                    aria-describedby={ids(f("direccion-ayuda"), err("direccion") && idErr("direccion"))}
+                    className={clsx(INPUT, "mt-2")}
+                  />
+                  {err("direccion") && <MensajeError id={idErr("direccion")}>{err("direccion")}</MensajeError>}
+                </div>
+                <div>
+                  <label htmlFor={f("referencias")} className="block text-lg font-bold text-tinta">
+                    Referencias <span className="text-base font-medium text-tinta-suave">(opcional)</span>
+                  </label>
+                  <input
+                    id={f("referencias")}
+                    name="referencias"
+                    type="text"
+                    maxLength={200}
+                    placeholder="Ej.: portón verde, timbre 3"
+                    value={datos.referencias}
+                    onChange={cambiarDato("referencias")}
+                    onBlur={salirDeDato("referencias")}
+                    aria-invalid={Boolean(err("referencias"))}
+                    aria-describedby={ids(err("referencias") && idErr("referencias"))}
+                    className={clsx(INPUT, "mt-2")}
+                  />
+                  {err("referencias") && <MensajeError id={idErr("referencias")}>{err("referencias")}</MensajeError>}
+                </div>
+              </>
+            )}
+          </fieldset>
+        )}
+
         {/* ---------------- Datos ---------------- */}
         <fieldset disabled={bloqueado || enviando} className="mt-10 space-y-6">
           <legend className="titulo-afiche text-3xl text-verde">Tus datos</legend>
@@ -925,6 +1036,11 @@ export default function FormularioPedido() {
                 {cantidadFinal} × {producto.nombre}
               </p>
               {detalleOpciones && <p className="text-base text-tinta-suave">{detalleOpciones}</p>}
+              {conEnvio && (
+                <p className="mt-1 text-base text-tinta">
+                  Envío: {costoEnvio > 0 ? formatPesos(costoEnvio) : "sin cargo"}
+                </p>
+              )}
               <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-t-2 border-tinta/15 pt-3">
                 <span className="text-lg font-bold text-tinta">Total</span>
                 <output aria-live="polite" className="titulo-afiche text-5xl text-rojo-oscuro">
@@ -937,8 +1053,14 @@ export default function FormularioPedido() {
               </p>
               <p className="mt-1 text-base text-tinta-suave">
                 {/* La dirección va siempre tal como figura en los afiches (config/sucursales). */}
-                Retirás en {sucursal.direccion}
-                {catalogo?.retiro.horario && ` · ${catalogo.retiro.horario}`}
+                {conEnvio ? (
+                  <>Te lo mandamos{datos.direccion.trim() ? ` a ${datos.direccion.trim()}` : ""}</>
+                ) : (
+                  <>
+                    Retirás en {sucursal.direccion}
+                    {catalogo?.retiro.horario && ` · ${catalogo.retiro.horario}`}
+                  </>
+                )}
               </p>
             </>
           ) : (

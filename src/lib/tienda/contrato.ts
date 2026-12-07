@@ -24,9 +24,14 @@ export const CONTRATO_VERSION = 1;
 /* Estados                                                             */
 /* ------------------------------------------------------------------ */
 
+/**
+ * "en_camino" solo aparece en pedidos con envío (sucursales que hacen envíos).
+ * "retirado" significa entregado: lo retiró en el local o le llegó el envío.
+ */
 export const EstadoVentaSchema = z.enum([
   "pendiente_pago",
   "pagado",
+  "en_camino",
   "retirado",
   "cancelado",
 ]);
@@ -78,6 +83,16 @@ export const DatosRetiroSchema = z.object({
   indicaciones: z.string().nullable(),
 });
 
+/** Envío a domicilio. Opcional: una sucursal que no lo manda solo ofrece retiro. */
+export const DatosEnvioSchema = z.object({
+  habilitado: z.boolean(),
+  /** Pesos que se suman al total. 0 = sin cargo. */
+  costo: z.number().nonnegative(),
+  /** Hasta dónde llegan, en palabras. */
+  zona: z.string().nullable(),
+  indicaciones: z.string().nullable(),
+});
+
 export const CatalogoSchema = z.object({
   version: z.literal(CONTRATO_VERSION),
   /** Interruptor general de la sucursal: si es false no se aceptan ventas. */
@@ -89,6 +104,7 @@ export const CatalogoSchema = z.object({
   /** Número de WhatsApp en formato internacional, solo dígitos: 549381XXXXXXX */
   whatsapp: z.string().regex(/^\d{10,15}$/).nullable(),
   retiro: DatosRetiroSchema,
+  envio: DatosEnvioSchema.optional(),
   /** Horas que se reserva un pedido sin pagar antes de cancelarse. */
   vencimiento_horas: z.number().int().positive(),
 });
@@ -98,6 +114,7 @@ export type Opcion = z.infer<typeof OpcionSchema>;
 export type Producto = z.infer<typeof ProductoSchema>;
 export type DatosPago = z.infer<typeof DatosPagoSchema>;
 export type DatosRetiro = z.infer<typeof DatosRetiroSchema>;
+export type DatosEnvio = z.infer<typeof DatosEnvioSchema>;
 export type Catalogo = z.infer<typeof CatalogoSchema>;
 
 /* ------------------------------------------------------------------ */
@@ -130,6 +147,15 @@ export const VentaPublicaSchema = z.object({
   pago: DatosPagoSchema,
   whatsapp: z.string().nullable(),
   retiro: DatosRetiroSchema,
+  /** Cómo se entrega (sin la dirección: el ticket no lleva datos personales). */
+  entrega: z
+    .object({
+      tipo: z.enum(["retiro", "envio"]),
+      costo_envio: z.number().nonnegative(),
+      seguimiento_url: z.string().nullable(),
+      enviado_at: z.string().nullable(),
+    })
+    .optional(),
 });
 export type ItemVenta = z.infer<typeof ItemVentaSchema>;
 export type VentaPublica = z.infer<typeof VentaPublicaSchema>;
@@ -153,6 +179,24 @@ export const ClienteSchema = z.object({
   email: z.email("Revisá el email").nullable(),
 });
 
+/** Retiro en el local o envío a domicilio (con dirección). */
+export const EntregaSchema = z
+  .object({
+    tipo: z.enum(["retiro", "envio"]),
+    direccion: z.string().trim().max(200).nullable(),
+    referencias: z.string().trim().max(200).nullable(),
+  })
+  .superRefine((e, ctx) => {
+    if (e.tipo === "envio" && (e.direccion ?? "").length < 5) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["direccion"],
+        message: "Escribí la dirección de entrega: calle, número y barrio.",
+      });
+    }
+  });
+export type Entrega = z.infer<typeof EntregaSchema>;
+
 /** Body de POST /api/tienda/publico/ventas */
 export const CrearVentaBodySchema = z.object({
   /** UUID v4 generado por la landing; repetir la llamada con la misma clave no duplica la venta. */
@@ -161,6 +205,8 @@ export const CrearVentaBodySchema = z.object({
   cliente: ClienteSchema,
   nota: z.string().trim().max(300).nullable(),
   origen: z.literal("landing"),
+  /** Sin entrega: retiro en el local. Solo se manda si la sucursal hace envíos. */
+  entrega: EntregaSchema.optional(),
 });
 export type ItemPedido = z.infer<typeof ItemPedidoSchema>;
 export type Cliente = z.infer<typeof ClienteSchema>;

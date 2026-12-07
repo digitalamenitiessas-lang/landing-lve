@@ -35,6 +35,24 @@ function pasos(venta: VentaPublica): Paso[] {
       { nombre: "Retirado", fecha: null, hecho: false, actual: false },
     ];
   }
+  if (venta.entrega?.tipo === "envio") {
+    return [
+      { nombre: "Pedido", fecha: venta.creado_at, hecho: true, actual: estado === "pendiente_pago" },
+      {
+        nombre: "Pagado",
+        fecha: venta.pagado_at,
+        hecho: estado !== "pendiente_pago",
+        actual: estado === "pagado",
+      },
+      {
+        nombre: "En camino",
+        fecha: venta.entrega.enviado_at,
+        hecho: estado === "en_camino" || estado === "retirado",
+        actual: estado === "en_camino",
+      },
+      { nombre: "Entregado", fecha: venta.retirado_at, hecho: estado === "retirado", actual: estado === "retirado" },
+    ];
+  }
   return [
     {
       nombre: "Pedido",
@@ -45,7 +63,7 @@ function pasos(venta: VentaPublica): Paso[] {
     {
       nombre: "Pagado",
       fecha: venta.pagado_at,
-      hecho: estado === "pagado" || estado === "retirado",
+      hecho: estado === "pagado" || estado === "en_camino" || estado === "retirado",
       actual: estado === "pagado",
     },
     {
@@ -61,7 +79,10 @@ function pasos(venta: VentaPublica): Paso[] {
 export default function Progreso({ venta }: { venta: VentaPublica }) {
   const lista = pasos(venta);
   return (
-    <ol className="grid grid-cols-3 gap-1.5" aria-label="Estado del pedido">
+    <ol
+      className={clsx("grid gap-1.5", lista.length === 4 ? "grid-cols-4" : "grid-cols-3")}
+      aria-label="Estado del pedido"
+    >
       {lista.map((paso, i) => (
         <li
           key={paso.nombre}

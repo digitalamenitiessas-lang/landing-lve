@@ -319,6 +319,7 @@ export function consultarVentaMock(
 const TRANSICIONES: Record<EstadoVenta, readonly EstadoVenta[]> = {
   pendiente_pago: ["pagado", "cancelado"],
   pagado: ["retirado", "cancelado"],
+  en_camino: ["retirado", "cancelado"],
   retirado: [],
   cancelado: [],
 };

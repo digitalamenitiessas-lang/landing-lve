@@ -199,7 +199,7 @@ export function borrarTodosLosPedidos(): void {
  * menos de 7 días.
  */
 export function esPedidoActivo(p: PedidoGuardado, ahora: number = Date.now()): boolean {
-  if (p.estado !== "pendiente_pago" && p.estado !== "pagado") return false;
+  if (p.estado !== "pendiente_pago" && p.estado !== "pagado" && p.estado !== "en_camino") return false;
   // Un pendiente cuya reserva ya venció no está activo, aunque la copia diga
   // "pendiente_pago" (la sucursal lo cancela recién cuando alguien lo consulta).
   if (p.estado === "pendiente_pago" && pendienteVencido(p.venta, ahora)) return false;

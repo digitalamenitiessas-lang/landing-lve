@@ -14,6 +14,7 @@ type Tinta = { texto: string; sub?: string; color: string };
 export const SELLOS: Record<EstadoVenta, Tinta> = {
   pendiente_pago: { texto: "Pendiente de pago", color: "#9a5a00" }, // sol oscuro
   pagado: { texto: "Pagado", color: "var(--color-verde)" },
+  en_camino: { texto: "En camino", sub: "envío", color: "var(--color-verde)" },
   retirado: { texto: "¡Presente!", sub: "retirado", color: "var(--color-rojo-oscuro)" },
   cancelado: { texto: "Cancelado", color: "var(--color-tinta-suave)" },
 };

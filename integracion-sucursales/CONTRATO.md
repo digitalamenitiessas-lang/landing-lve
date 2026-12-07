@@ -355,3 +355,16 @@ La sucursal no limita por IP: eso, y el control de bots, lo hace la landing ante
   - Ojo: los schemas zod de la landing son `z.object` y **descartan** las claves que no conocen. Un campo nuevo no rompe nada, pero tampoco se usa hasta que la landing lo agregue.
 - **Cambios incompatibles** (suben a v2): cambiar o quitar un campo, cambiar un tipo, agregar un estado, o cambiar el significado de un status. Mientras dure la transición, la sucursal tiene que aceptar las dos versiones según el header `X-Contrato-Version`, y la landing manda la versión nueva recién cuando las dos sucursales la soportan.
 - **Cualquier cambio** se hace primero en `src/lib/tienda/contrato.ts` de la landing y después se copia a `src/lib/tienda/tipos.ts` de cada sucursal.
+
+---
+
+## Envíos a domicilio (agregado el 07/12/2026, compatible con v1)
+
+Son campos **opcionales**. Una sucursal que no los manda sigue funcionando igual: la landing solo ofrece retiro.
+
+- **Catálogo:** `envio?: { habilitado, costo, zona, indicaciones }`. Si `habilitado` es `true`, el formulario muestra "¿Cómo lo recibís?" (retiro o envío) y pide dirección.
+- **Crear venta:** `entrega?: { tipo: "retiro" | "envio", direccion, referencias }`. La landing la manda solo si la sucursal ofrece envío. Con `envio`, `direccion` tiene entre 5 y 200 caracteres. La sucursal suma su `costo` al total: el precio del envío nunca sale de la landing. Errores con `campo` = `entrega.tipo`, `entrega.direccion` o `entrega.referencias`.
+- **Venta pública:** `entrega?: { tipo, costo_envio, seguimiento_url, enviado_at }`, sin la dirección.
+- **Estado nuevo `en_camino`** (solo con envío): `pagado → en_camino → retirado`. En el ticket, `retirado` se muestra como "entregado".
+
+Santa Fe lo implementa con `supabase/migrations/20261207_tienda_envios.sql` (función `tienda_crear_venta_v2`). El equipo pide el envío por Uber Envíos desde `/tienda` ("Copiar para Uber") y pega el link de seguimiento.
