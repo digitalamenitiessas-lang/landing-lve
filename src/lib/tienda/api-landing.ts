@@ -9,7 +9,7 @@
  *
  * Todas responden { ok: true, ... } o { ok: false, error, codigo, campo? }.
  */
-import type { Catalogo, CodigoError, CrearVentaBody, VentaPublica } from "./contrato";
+import type { Catalogo, CodigoError, CotizacionEnvio, CrearVentaBody, VentaPublica } from "./contrato";
 import type { SucursalId } from "@/config/sucursales";
 
 /** El catálogo sin datos de pago: el alias y el CBU llegan recién con la venta. */
@@ -52,6 +52,9 @@ export type RespuestaConsultarVenta = { ok: true; venta: VentaPublica } | ErrorL
 
 /** POST /api/tienda/{sucursal}/ventas/{codigo}/pago (header X-Venta-Token) */
 export type RespuestaLinkPago = { ok: true; url: string } | ErrorLanding;
+
+/** POST /api/tienda/{sucursal}/envio { direccion } */
+export type RespuestaCotizacion = { ok: true; cotizacion: CotizacionEnvio } | ErrorLanding;
 
 export const HEADER_TOKEN_VENTA = "X-Venta-Token";
 

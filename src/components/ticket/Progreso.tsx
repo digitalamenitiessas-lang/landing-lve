@@ -63,8 +63,14 @@ function pasos(venta: VentaPublica): Paso[] {
     {
       nombre: "Pagado",
       fecha: venta.pagado_at,
-      hecho: estado === "pagado" || estado === "en_camino" || estado === "retirado",
+      hecho: estado === "pagado" || estado === "listo" || estado === "en_camino" || estado === "retirado",
       actual: estado === "pagado",
+    },
+    {
+      nombre: "Listo",
+      fecha: venta.listo_at ?? null,
+      hecho: estado === "listo" || estado === "retirado",
+      actual: estado === "listo",
     },
     {
       nombre: "Retirado",

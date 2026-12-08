@@ -28,7 +28,7 @@ const MINIMO_ENTRE_CONSULTAS_MS = 2_500;
 const TIMEOUT_CONSULTA_MS = 15_000;
 
 export const estadoActivo = (e: EstadoVenta) =>
-  e === "pendiente_pago" || e === "pagado" || e === "en_camino";
+  e === "pendiente_pago" || e === "pagado" || e === "listo" || e === "en_camino";
 
 /**
  * Cancelada solo por vencimiento y sin pago: la sucursal todavía puede marcarla

@@ -1,7 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, CircleAlert, Minus, Package, Plus } from "lucide-react";
+import { Check, CircleAlert, Link2, Minus, Package, Plus } from "lucide-react";
+import { useState } from "react";
+
+import { copiarTexto } from "@/components/ticket/copiar";
 
 import { formatPesos } from "@/lib/formato";
 import type { Opcion, Producto, PromoPublica } from "@/lib/tienda/contrato";
@@ -25,10 +28,54 @@ type Props = {
   f: (nombre: string) => string;
   onCantidad: (producto: Producto, cantidad: number) => void;
   onOpcion: (producto: Producto, opcion: Opcion, valorId: string) => void;
+  /** Sucursal elegida, para el link directo al producto. */
+  sucursal: string | null;
 };
 
+/** Comparte (o copia) el link directo: /?sucursal=…&producto=slug#cafe */
+function Compartir({ producto, sucursal }: { producto: Producto; sucursal: string | null }) {
+  const [copiado, setCopiado] = useState(false);
+  async function compartir() {
+    const params = new URLSearchParams({ producto: producto.slug, ...(sucursal ? { sucursal } : {}) });
+    const url = `${window.location.origin}/?${params.toString()}#cafe`;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: `${producto.nombre} · La Vieja Escuela`, url });
+        return;
+      } catch {
+        /* cancelado: probamos copiar */
+      }
+    }
+    if (await copiarTexto(url)) {
+      setCopiado(true);
+      window.setTimeout(() => setCopiado(false), 2500);
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void compartir()}
+      className="inline-flex min-h-11 items-center gap-1.5 self-start text-base font-semibold text-verde underline-offset-4 hover:underline"
+    >
+      <Link2 aria-hidden="true" className="size-4.5" />
+      <span aria-live="polite">{copiado ? "Link copiado" : "Compartir"}</span>
+      <span className="sr-only"> {producto.nombre}</span>
+    </button>
+  );
+}
+
 /** Box y demás productos de la sucursal, con foto, precio y cantidad (0 = no lo lleva). */
-export default function OtrosProductos({ productos, cantidades, opciones, errores, promos, f, onCantidad, onOpcion }: Props) {
+export default function OtrosProductos({
+  productos,
+  cantidades,
+  opciones,
+  errores,
+  promos,
+  f,
+  onCantidad,
+  onOpcion,
+  sucursal,
+}: Props) {
   if (productos.length === 0) return null;
   return (
     <section aria-labelledby={f("otros-titulo")} className="space-y-4">
@@ -42,6 +89,7 @@ export default function OtrosProductos({ productos, cantidades, opciones, errore
           return (
             <li
               key={p.id}
+              id={f(`prod-${p.id}`)}
               className={clsx(
                 "flex flex-col overflow-hidden rounded-xl border-2 bg-white/85 transition-colors",
                 cantidad > 0 ? "border-verde shadow-[0_4px_0_var(--color-verde)]" : "border-tinta/30",
@@ -127,6 +175,8 @@ export default function OtrosProductos({ productos, cantidades, opciones, errore
                       </fieldset>
                     );
                   })}
+
+                <Compartir producto={p} sucursal={sucursal} />
 
                 <div className="mt-auto flex items-center gap-3" role="group" aria-label={`Cantidad de ${p.nombre}`}>
                   <button

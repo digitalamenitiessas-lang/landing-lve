@@ -41,12 +41,14 @@ import {
   type CrearVentaLandingBody,
   type DetalleElegirSucursal,
   type RespuestaCatalogo,
+  type RespuestaCotizacion,
   type RespuestaCrearVenta,
 } from "@/lib/tienda/api-landing";
 import { CatalogoSchema, ClienteSchema, type Opcion, type Producto } from "@/lib/tienda/contrato";
 
 import {
   MENSAJE_SIN_CONEXION,
+  CLAVE_REPETIR,
   borrarDatosRecordados,
   campoDelServidor,
   cantidadMaxima,
@@ -67,6 +69,7 @@ import {
   type CampoForm,
   type ErroresCampo,
   type LineaEstimada,
+  type PedidoParaRepetir,
 } from "./pedido";
 import OtrosProductos, { campoOpcionExtra } from "./OtrosProductos";
 
@@ -224,6 +227,20 @@ export default function FormularioPedido() {
   const [errores, setErrores] = useState<ErroresCampo>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  /** Franja de retiro elegida (si la sucursal las ofrece). */
+  const [franjaDia, setFranjaDia] = useState("");
+  const [franja, setFranja] = useState("");
+  /** Cotización del envío por distancia, atada a la dirección con la que se pidió. */
+  const [cotizacion, setCotizacion] = useState<
+    | { estado: "cargando"; direccion: string }
+    | { estado: "ok"; direccion: string; costo: number; km: number }
+    | { estado: "error"; direccion: string; mensaje: string }
+    | null
+  >(null);
+  /** Producto que vino en el link (?producto=slug), para enfocarlo cuando cargue el catálogo. */
+  const productoDelLink = useRef<string | null>(null);
+  /** Pedido para repetir que todavía no se aplicó (espera el catálogo). */
+  const repetirPendiente = useRef<PedidoParaRepetir | null>(null);
 
   /** Clave de idempotencia del pedido en curso. */
   const clave = useRef<string | null>(null);
@@ -309,12 +326,27 @@ export default function FormularioPedido() {
     t0.current = Date.now();
 
     const recordados = leerDatosRecordados();
-    const desdeUrl = new URLSearchParams(window.location.search).get("sucursal");
+    const params = new URLSearchParams(window.location.search);
+    const desdeUrl = params.get("sucursal");
+    productoDelLink.current = params.get("producto");
+    try {
+      const crudo = window.sessionStorage.getItem(CLAVE_REPETIR);
+      if (crudo) {
+        window.sessionStorage.removeItem(CLAVE_REPETIR);
+        const r = JSON.parse(crudo) as PedidoParaRepetir;
+        if (r && esSucursalId(r.sucursal) && Array.isArray(r.items)) {
+          repetirPendiente.current = r;
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- sincronización única con el almacenamiento del navegador
+          elegirSucursal(r.sucursal);
+        }
+      }
+    } catch {
+      /* sin sessionStorage: no se repite */
+    }
     // localStorage y la URL solo existen en el navegador: se leen después de hidratar
     // (leerlos en el render inicial rompería la hidratación).
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincronización única con el almacenamiento del navegador
     if (recordados) setDatos((d) => ({ ...d, ...recordados }));
-    if (desdeUrl && esSucursalId(desdeUrl)) elegirSucursal(desdeUrl);
+    if (!repetirPendiente.current && desdeUrl && esSucursalId(desdeUrl)) elegirSucursal(desdeUrl);
   }, [elegirSucursal]);
 
   // Otras secciones pueden preseleccionar la sucursal ("Pedí acá tu café").
@@ -382,7 +414,21 @@ export default function FormularioPedido() {
   // Envío: solo si la sucursal elegida lo ofrece (la 24 puede no tenerlo).
   const envio = catalogo?.envio?.habilitado ? catalogo.envio : null;
   const conEnvio = Boolean(envio) && entregaTipo === "envio";
-  const costoEnvio = conEnvio && envio ? envio.costo : 0;
+  const porDistancia = envio?.modo === "distancia";
+  const direccionActual = datos.direccion.trim();
+  const cotizacionVigente = cotizacion && cotizacion.direccion === direccionActual ? cotizacion : null;
+  const costoEnvio =
+    conEnvio && envio
+      ? porDistancia
+        ? cotizacionVigente?.estado === "ok"
+          ? cotizacionVigente.costo
+          : 0
+        : envio.costo
+      : 0;
+  /** Días y franjas para elegir cuándo retira (solo retiro y si la sucursal las ofrece). */
+  const franjas = catalogo?.retiro.franjas ?? [];
+  const diasRetiro = catalogo?.dias_retiro ?? [];
+  const pideFranja = !conEnvio && franjas.length > 0 && diasRetiro.length > 0;
   const lineas: (LineaEstimada & { nombre: string; detalle: string })[] = [
     ...(producto && cantidadFinal > 0
       ? [
@@ -409,6 +455,69 @@ export default function FormularioPedido() {
   const codigoLimpio = codigo.trim().toUpperCase();
   const total = Math.max(subtotal + costoEnvio - (promoEstimada?.monto ?? 0), 0);
 
+
+  // Cuando llega el catálogo: aplicar "Pedir lo mismo" o el producto del link.
+  useEffect(() => {
+    if (!catalogo || !sucursalId) return;
+    const r = repetirPendiente.current;
+    if (r && r.sucursal === sucursalId) {
+      repetirPendiente.current = null;
+      const nuevosExtras: Record<string, number> = {};
+      const nuevasOpciones: Record<string, Record<string, string>> = {};
+      for (const it of r.items) {
+        const p = catalogo.productos.find((x) => x.id === it.producto_id && x.disponible);
+        if (!p) continue;
+        if (p.id === producto?.id) {
+          setCantidad(it.cantidad);
+          setOpciones(it.opciones ?? {});
+        } else {
+          nuevosExtras[p.id] = it.cantidad;
+          nuevasOpciones[p.id] = it.opciones ?? {};
+        }
+      }
+      if (!r.items.some((it) => it.producto_id === producto?.id)) setCantidad(0);
+      setExtras(nuevosExtras);
+      setOpcionesExtra(nuevasOpciones);
+      formulario.current?.scrollIntoView({ block: "start" });
+      return;
+    }
+    const slug = productoDelLink.current;
+    if (slug) {
+      productoDelLink.current = null;
+      const p = catalogo.productos.find((x) => x.slug === slug && x.disponible);
+      if (p && p.id !== producto?.id) {
+        setExtras((prev) => ({ ...prev, [p.id]: Math.max(prev[p.id] ?? 0, 1) }));
+        if (!cafeDisponible || producto?.slug !== slug) setCantidad((c) => (c === 1 ? 0 : c));
+        window.setTimeout(() => document.getElementById(f(`prod-${p.id}`))?.scrollIntoView({ block: "center" }), 50);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia el catálogo
+  }, [catalogo, sucursalId]);
+
+  async function cotizar() {
+    if (!sucursalId || !porDistancia || direccionActual.length < 5) return;
+    if (cotizacion?.direccion === direccionActual && cotizacion.estado !== "error") return;
+    const dir = direccionActual;
+    setCotizacion({ estado: "cargando", direccion: dir });
+    try {
+      const res = await fetch(`/api/tienda/${sucursalId}/envio`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ direccion: dir }),
+      });
+      const json = (await res.json().catch(() => null)) as RespuestaCotizacion | null;
+      if (json?.ok && json.cotizacion.ok) {
+        setCotizacion({ estado: "ok", direccion: dir, costo: json.cotizacion.costo, km: json.cotizacion.distancia_km });
+      } else {
+        const mensaje = json?.ok
+          ? (json.cotizacion as { error: string }).error
+          : (json?.error ?? "No pudimos calcular el envío. Probá de nuevo.");
+        setCotizacion({ estado: "error", direccion: dir, mensaje });
+      }
+    } catch {
+      setCotizacion({ estado: "error", direccion: dir, mensaje: MENSAJE_SIN_CONEXION });
+    }
+  }
 
   const estadoParaLectores = !sucursal
     ? ""
@@ -467,6 +576,7 @@ export default function FormularioPedido() {
     if (campo === "sucursal") return f(`suc-${SUCURSALES[0]!.id}`);
     // Nunca un botón deshabilitado: "+" en el máximo no toma el foco.
     if (campo === "codigo") return f("codigo");
+    if (campo === "franja") return f("franja-dia");
     if (campo === "cantidad") {
       if (!cafeDisponible) return f("otros-titulo");
       if (cantidadFinal < maximo) return f("mas");
@@ -508,6 +618,10 @@ export default function FormularioPedido() {
       const error = validarCampo(campo, datos[campo]);
       if (error) salida[campo] = error;
     }
+    if (conEnvio && porDistancia && !salida.direccion && cotizacionVigente?.estado === "error") {
+      salida.direccion = cotizacionVigente.mensaje;
+    }
+    if (pideFranja && (!franjaDia || !franja)) salida.franja = "Elegí el día y la franja en que pasás";
     return salida;
   }
 
@@ -522,6 +636,7 @@ export default function FormularioPedido() {
       "cantidad",
       ...extrasFinales.flatMap((x) => x.producto.opciones.map((o) => campoOpcionExtra(x.producto.id, o.id))),
       "codigo",
+      "franja",
       "direccion",
       "referencias",
       "nombre",
@@ -563,7 +678,8 @@ export default function FormularioPedido() {
       : undefined;
     // La clave queda atada al cuerpo: mismo pedido → misma clave (el reintento no
     // duplica); pedido distinto → clave nueva (la sucursal no devuelve la venta vieja).
-    const huella = JSON.stringify({ sucursalId, items, cliente, nota, entrega, codigoPromo });
+    const retiroFranja = pideFranja ? { dia: franjaDia, franja } : undefined;
+    const huella = JSON.stringify({ sucursalId, items, cliente, nota, entrega, codigoPromo, retiroFranja });
     if (!clave.current || (cuerpoDeClave.current !== null && cuerpoDeClave.current !== huella)) {
       clave.current = nuevaClave();
     }
@@ -575,6 +691,7 @@ export default function FormularioPedido() {
       nota,
       ...(entrega ? { entrega } : {}),
       ...(codigoPromo ? { codigo_promo: codigoPromo } : {}),
+      ...(retiroFranja ? { retiro_franja: retiroFranja } : {}),
       hp: honeypot.current?.value ?? "",
       // Siempre está seteado al montar; si no, Date.now() hace que el servidor lo trate como envío instantáneo.
       t0: t0.current ?? ahora(),
@@ -952,6 +1069,7 @@ export default function FormularioPedido() {
                 onCantidad={cambiarExtra}
                 onOpcion={elegirOpcionExtra}
                 promos={promos}
+                sucursal={sucursalId}
               />
               {!cafeDisponible && err("cantidad") && (
                 <MensajeError id={idErr("cantidad")}>{err("cantidad")}</MensajeError>
@@ -1020,7 +1138,13 @@ export default function FormularioPedido() {
                   <span className="mt-1 text-base text-tinta-suave">
                     {tipo === "retiro"
                       ? `En ${sucursal?.direccion ?? "la sucursal"}, sin cargo`
-                      : `${envio.costo > 0 ? `${formatPesos(envio.costo)} de envío` : "Envío sin cargo"}${envio.zona ? ` · ${envio.zona}` : ""}`}
+                      : `${
+                          porDistancia
+                            ? "Según la distancia, te lo calculamos con tu dirección"
+                            : envio.costo > 0
+                              ? `${formatPesos(envio.costo)} de envío`
+                              : "Envío sin cargo"
+                        }${envio.zona ? ` · ${envio.zona}` : ""}`}
                   </span>
                 </label>
               ))}
@@ -1044,12 +1168,36 @@ export default function FormularioPedido() {
                     maxLength={200}
                     value={datos.direccion}
                     onChange={cambiarDato("direccion")}
-                    onBlur={salirDeDato("direccion")}
+                    onBlur={() => {
+                      salirDeDato("direccion")();
+                      void cotizar();
+                    }}
                     aria-invalid={Boolean(err("direccion"))}
                     aria-describedby={ids(f("direccion-ayuda"), err("direccion") && idErr("direccion"))}
                     className={clsx(INPUT, "mt-2")}
                   />
                   {err("direccion") && <MensajeError id={idErr("direccion")}>{err("direccion")}</MensajeError>}
+                  {porDistancia && direccionActual.length >= 5 && (
+                    <p aria-live="polite" className="mt-2 text-base">
+                      {cotizacionVigente?.estado === "cargando" ? (
+                        <span className="flex items-center gap-1.5 text-tinta-suave">
+                          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                          Calculando el envío…
+                        </span>
+                      ) : cotizacionVigente?.estado === "ok" ? (
+                        <span className="font-semibold text-verde">
+                          Envío: {cotizacionVigente.costo > 0 ? formatPesos(cotizacionVigente.costo) : "sin cargo"} (unos{" "}
+                          {cotizacionVigente.km.toLocaleString("es-AR")} km)
+                        </span>
+                      ) : cotizacionVigente?.estado === "error" && !err("direccion") ? (
+                        <span className="font-semibold text-rojo-oscuro">{cotizacionVigente.mensaje}</span>
+                      ) : !cotizacionVigente ? (
+                        <button type="button" onClick={() => void cotizar()} className="font-semibold text-verde underline">
+                          Calcular el envío
+                        </button>
+                      ) : null}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor={f("referencias")} className="block text-lg font-bold text-tinta">
@@ -1072,6 +1220,65 @@ export default function FormularioPedido() {
                 </div>
               </>
             )}
+          </fieldset>
+        )}
+
+        {/* ---------------- Cuándo retira (si la sucursal ofrece franjas) ---------------- */}
+        {pideFranja && (
+          <fieldset
+            disabled={bloqueado || enviando}
+            className="mt-10 space-y-4"
+            aria-describedby={ids(err("franja") && idErr("franja"))}
+          >
+            <legend className="titulo-afiche text-3xl text-verde">¿Cuándo pasás?</legend>
+            <div>
+              <label htmlFor={f("franja-dia")} className="block text-lg font-bold text-tinta">
+                Día
+              </label>
+              <select
+                id={f("franja-dia")}
+                value={franjaDia}
+                onChange={(e) => {
+                  setFranjaDia(e.target.value);
+                  setErrores((prev) => (prev.franja ? { ...prev, franja: undefined } : prev));
+                }}
+                aria-invalid={Boolean(err("franja") && !franjaDia)}
+                className={clsx(INPUT, "mt-2")}
+              >
+                <option value="">Elegí el día</option>
+                {diasRetiro.map((d) => (
+                  <option key={d.dia} value={d.dia}>
+                    {d.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div role="radiogroup" aria-label="Franja horaria" className="grid gap-3 sm:grid-cols-2">
+              {franjas.map((fr) => (
+                <label
+                  key={fr}
+                  className={clsx(
+                    "flex min-h-14 cursor-pointer items-center rounded-xl border-2 bg-papel-claro/95 px-4 text-lg font-semibold text-tinta",
+                    "border-tinta/30 hover:border-tinta/60 has-checked:border-verde has-checked:bg-white has-checked:shadow-[0_4px_0_var(--color-verde)]",
+                    FOCO_TARJETA,
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="franja"
+                    value={fr}
+                    checked={franja === fr}
+                    onChange={() => {
+                      setFranja(fr);
+                      setErrores((prev) => (prev.franja ? { ...prev, franja: undefined } : prev));
+                    }}
+                    className="sr-only"
+                  />
+                  {fr}
+                </label>
+              ))}
+            </div>
+            {err("franja") && <MensajeError id={idErr("franja")}>{err("franja")}</MensajeError>}
           </fieldset>
         )}
 
@@ -1125,7 +1332,7 @@ export default function FormularioPedido() {
 
           <div>
             <label htmlFor={f("email")} className="block text-lg font-bold text-tinta">
-              Email <span className="text-base font-medium text-tinta-suave">(opcional)</span>
+              Email <span className="text-base font-medium text-tinta-suave">(recomendado: te avisamos ahí cada paso)</span>
             </label>
             <input
               id={f("email")}
@@ -1255,7 +1462,12 @@ export default function FormularioPedido() {
               </ul>
               {conEnvio && (
                 <p className="mt-1 text-base text-tinta">
-                  Envío: {costoEnvio > 0 ? formatPesos(costoEnvio) : "sin cargo"}
+                  Envío:{" "}
+                  {porDistancia && cotizacionVigente?.estado !== "ok"
+                    ? "se calcula con tu dirección"
+                    : costoEnvio > 0
+                      ? formatPesos(costoEnvio)
+                      : "sin cargo"}
                 </p>
               )}
               {promoEstimada && (

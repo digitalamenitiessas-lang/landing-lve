@@ -14,7 +14,14 @@ export type CampoDato = "nombre" | "telefono" | "email" | "nota" | "direccion" |
  * Campos con error propio: datos, cantidad, sucursal, código de descuento u
  * `opcion:{id}` (café) / `opcion:x-{producto}-{id}` (otros productos).
  */
-export type CampoForm = CampoDato | "sucursal" | "cantidad" | "codigo" | `opcion:${string}`;
+export type CampoForm = CampoDato | "sucursal" | "cantidad" | "codigo" | "franja" | `opcion:${string}`;
+
+/** "Pedir lo mismo" desde el ticket: lo deja acá y el formulario lo carga al montar. */
+export const CLAVE_REPETIR = "lve:repetir";
+export type PedidoParaRepetir = {
+  sucursal: string;
+  items: Array<{ producto_id: string; cantidad: number; opciones: Record<string, string> }>;
+};
 export type ErroresCampo = Partial<Record<CampoForm, string>>;
 
 /**
@@ -28,6 +35,7 @@ export function campoDelServidor(
 ): CampoForm | null {
   if (!campo) return null;
   if (campo === "codigo_promo") return "codigo";
+  if (campo === "retiro_franja") return "franja";
   const item = /^items\.(\d+)\.(cantidad|opciones\.(.+))$/.exec(campo);
   if (item) {
     const productoId = productos[Number(item[1])];

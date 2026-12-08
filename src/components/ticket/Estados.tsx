@@ -5,6 +5,7 @@ import type { VentaPublica } from "@/lib/tienda/contrato";
 import { formatFechaHora } from "@/lib/formato";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { IconoInstagram, IconoWhatsApp } from "./iconos";
+import RepetirPedido from "./RepetirPedido";
 
 /**
  * Bloque de retiro con el formato de los afiches: "GUARDATE ESTA DIRECCIÓN" y la
@@ -101,11 +102,40 @@ export function EstadoPagado({ venta, sucursal }: { venta: VentaPublica; sucursa
   return (
     <section aria-labelledby="titulo-pagado" className="mt-8">
       <h2 id="titulo-pagado" className="titulo-afiche text-4xl text-verde sm:text-5xl">
-        ¡Listo, ya está pago!
+        ¡Ya está pago!
       </h2>
       <p className="a-mano mt-1 text-2xl text-tinta-suave">
-        Tu café te espera en la sucursal {sucursal.nombre}.
+        Lo estamos preparando en {sucursal.nombre}.
       </p>
+      <p className="mt-3 text-lg">
+        Cuando esté listo te avisamos acá{venta.retiro_franja ? "" : " (y por mail, si lo dejaste)"}.
+        {venta.retiro_franja ? (
+          <>
+            {" "}Dijiste que pasás: <span className="font-semibold">{venta.retiro_franja}</span>.
+          </>
+        ) : null}
+      </p>
+      <div className="mt-5">
+        <AficheDireccion venta={venta} sucursal={sucursal} />
+      </div>
+    </section>
+  );
+}
+
+export function EstadoListo({ venta, sucursal }: { venta: VentaPublica; sucursal: Sucursal }) {
+  return (
+    <section aria-labelledby="titulo-listo" className="mt-8">
+      <h2 id="titulo-listo" className="titulo-afiche text-4xl text-verde sm:text-5xl">
+        ¡Listo para retirar!
+      </h2>
+      <p className="a-mano mt-1 text-2xl text-tinta-suave">
+        Tu pedido te espera en la sucursal {sucursal.nombre}.
+      </p>
+      {venta.retiro_franja ? (
+        <p className="mt-3 text-lg">
+          Dijiste que pasás: <span className="font-semibold">{venta.retiro_franja}</span>.
+        </p>
+      ) : null}
       <div className="mt-5">
         <AficheDireccion venta={venta} sucursal={sucursal} />
       </div>
@@ -180,9 +210,7 @@ export function EstadoRetirado({ venta }: { venta: VentaPublica }) {
           Seguinos en Instagram
           <span className="sr-only"> (se abre en otra pestaña)</span>
         </a>
-        <Link href="/#cafe" className="boton boton-tinta w-full bg-papel-claro sm:w-auto">
-          Pedir más café
-        </Link>
+        <RepetirPedido venta={venta} />
       </div>
     </section>
   );

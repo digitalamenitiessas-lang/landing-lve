@@ -25,12 +25,14 @@ export const CONTRATO_VERSION = 1;
 /* ------------------------------------------------------------------ */
 
 /**
+ * "listo" solo en retiro: está armado, esperando que el cliente pase.
  * "en_camino" solo aparece en pedidos con envío (sucursales que hacen envíos).
  * "retirado" significa entregado: lo retiró en el local o le llegó el envío.
  */
 export const EstadoVentaSchema = z.enum([
   "pendiente_pago",
   "pagado",
+  "listo",
   "en_camino",
   "retirado",
   "cancelado",
@@ -83,6 +85,9 @@ export const DatosRetiroSchema = z.object({
   direccion: z.string().nullable(),
   horario: z.string().nullable(),
   indicaciones: z.string().nullable(),
+  /** Franjas para elegir cuándo retira ("Tarde (16 a 20)"). Vacío = no se pregunta. */
+  franjas: z.array(z.string()).optional().default([]),
+  dias_franja: z.number().int().nonnegative().optional(),
 });
 
 /** Envío a domicilio. Opcional: una sucursal que no lo manda solo ofrece retiro. */
@@ -93,7 +98,22 @@ export const DatosEnvioSchema = z.object({
   /** Hasta dónde llegan, en palabras. */
   zona: z.string().nullable(),
   indicaciones: z.string().nullable(),
+  /** "distancia": el costo se cotiza con la dirección (base + $ por km, hasta radio_km). */
+  modo: z.enum(["fijo", "distancia"]).optional().default("fijo"),
+  costo_km: z.number().nonnegative().optional(),
+  radio_km: z.number().nonnegative().optional(),
 });
+
+/** Cotización del envío por distancia (POST {base}/api/tienda/publico/envio { direccion }). */
+export const CotizacionEnvioSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), costo: z.number().nonnegative(), distancia_km: z.number().nonnegative() }),
+  z.object({
+    ok: z.literal(false),
+    motivo: z.enum(["no_encontrada", "fuera_de_zona", "sin_origen"]),
+    error: z.string(),
+  }),
+]);
+export type CotizacionEnvio = z.infer<typeof CotizacionEnvioSchema>;
 
 export const TIPOS_PROMO = ["porcentaje", "monto", "envio_gratis", "lleva_paga"] as const;
 
@@ -134,6 +154,8 @@ export const CatalogoSchema = z.object({
   pago_online: z.object({ mercadopago: z.boolean() }).optional(),
   /** Horas que se reserva un pedido sin pagar antes de cancelarse. */
   vencimiento_horas: z.number().int().positive(),
+  /** Días que se pueden elegir para retirar (si hay franjas). */
+  dias_retiro: z.array(z.object({ dia: z.string(), etiqueta: z.string() })).optional().default([]),
 });
 
 export type OpcionValor = z.infer<typeof OpcionValorSchema>;
@@ -149,6 +171,9 @@ export type Catalogo = z.infer<typeof CatalogoSchema>;
 /* ------------------------------------------------------------------ */
 
 export const ItemVentaSchema = z.object({
+  /** Para "Repetir pedido". */
+  producto_id: z.string().nullable().optional(),
+  opciones: z.record(z.string(), z.string()).optional(),
   nombre: z.string(),
   /** Opciones elegidas en texto: "Molido para espresso" */
   detalle: z.string().nullable(),
@@ -192,6 +217,10 @@ export const VentaPublicaSchema = z.object({
   pago_online: z.object({ mercadopago: z.boolean() }).optional(),
   /** Cómo se pagó (null mientras está pendiente). */
   pago_metodo: z.enum(["transferencia", "mercadopago"]).nullable().optional(),
+  /** Cuándo dijo que pasa a retirar ("Mañana (Jue 11/12) · Tarde (16 a 20)"). */
+  retiro_franja: z.string().nullable().optional(),
+  /** Cuándo quedó listo para retirar. */
+  listo_at: z.string().nullable().optional(),
 });
 export type ItemVenta = z.infer<typeof ItemVentaSchema>;
 export type VentaPublica = z.infer<typeof VentaPublicaSchema>;
@@ -250,6 +279,8 @@ export const CrearVentaBodySchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z0-9-]{3,30}$/, "Revisá el código: letras, números o guiones")
     .optional(),
+  /** Cuándo pasa a retirar (si la sucursal ofrece franjas). */
+  retiro_franja: z.object({ dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), franja: z.string().min(1).max(60) }).optional(),
 });
 export type ItemPedido = z.infer<typeof ItemPedidoSchema>;
 export type Cliente = z.infer<typeof ClienteSchema>;

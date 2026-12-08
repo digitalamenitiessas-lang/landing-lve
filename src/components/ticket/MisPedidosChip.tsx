@@ -29,8 +29,15 @@ export default function MisPedidosChip({ variante = "claro", className }: Props)
 
   if (!pedido) return null;
 
-  const pagado = pedido.estado === "pagado";
-  const estadoTexto = pagado ? "pagado, listo para retirar" : "pendiente de pago";
+  const pagado = pedido.estado !== "pendiente_pago";
+  const estadoTexto =
+    pedido.estado === "listo"
+      ? "listo para retirar"
+      : pedido.estado === "en_camino"
+        ? "en camino"
+        : pagado
+          ? "pagado, en preparación"
+          : "pendiente de pago";
 
   return (
     <Link

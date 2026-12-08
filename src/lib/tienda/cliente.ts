@@ -16,6 +16,8 @@ import { getSucursal, type SucursalId } from "@/config/sucursales";
 import {
   CatalogoSchema,
   ConsultarVentaRespuestaSchema,
+  CotizacionEnvioSchema,
+  type CotizacionEnvio,
   LinkPagoRespuestaSchema,
   type LinkPagoRespuesta,
   CONTRATO_VERSION,
@@ -212,8 +214,9 @@ function catalogoSinTienda(): Catalogo {
     productos: [],
     pago: { alias: null, cbu: null, titular: null, banco: null, cuit: null },
     whatsapp: null,
-    retiro: { direccion: null, horario: null, indicaciones: null },
+    retiro: { direccion: null, horario: null, indicaciones: null, franjas: [] },
     vencimiento_horas: 48,
+    dias_retiro: [],
   };
 }
 
@@ -322,5 +325,21 @@ export async function consultarVenta(
       [HEADER_TOKEN_VENTA]: token,
       ...(opts.ipCliente ? { "X-Cliente-IP": opts.ipCliente } : {}),
     },
+  });
+}
+
+export async function cotizarEnvio(
+  sucursal: SucursalId,
+  direccion: string,
+  opts: { origen: string },
+): Promise<ResultadoSucursal<CotizacionEnvio>> {
+  return llamar({
+    sucursal,
+    origen: opts.origen,
+    operacion: "POST envio",
+    metodo: "POST",
+    ruta: "/api/tienda/publico/envio",
+    schema: CotizacionEnvioSchema,
+    body: { direccion },
   });
 }

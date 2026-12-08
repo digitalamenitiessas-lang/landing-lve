@@ -77,7 +77,9 @@ export function catalogoDemo(sucursal: SucursalId): Catalogo {
       direccion: getSucursal(sucursal).direccion,
       horario: "DEMO · de lunes a sábado (horario a confirmar)",
       indicaciones: "Pedilo en la barra con tu código.",
+      franjas: [],
     },
+    dias_retiro: [],
     vencimiento_horas: 48,
   };
 }

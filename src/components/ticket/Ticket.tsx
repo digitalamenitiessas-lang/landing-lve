@@ -10,7 +10,7 @@ import { pendienteVencido } from "@/lib/mis-pedidos";
 import { AvisoNoEncontrado, AvisoReservaVencida, AvisoSinConexion, AvisoSinToken } from "./Avisos";
 import BotonCopiar from "./BotonCopiar";
 import Detalle from "./Detalle";
-import { EstadoCancelado, EstadoEnCamino, EstadoPagado, EstadoRetirado } from "./Estados";
+import { EstadoCancelado, EstadoEnCamino, EstadoListo, EstadoPagado, EstadoRetirado } from "./Estados";
 import HojaCuaderno from "./HojaCuaderno";
 import PasosPago from "./PasosPago";
 import Progreso from "./Progreso";
@@ -26,7 +26,8 @@ export type TicketProps = {
 
 const TEXTO_ESTADO: Record<EstadoVenta, string> = {
   pendiente_pago: "pendiente de pago",
-  pagado: "pagado, listo para retirar",
+  pagado: "pagado, en preparación",
+  listo: "listo para retirar",
   en_camino: "en camino",
   retirado: "retirado",
   cancelado: "cancelado",
@@ -153,6 +154,8 @@ export default function Ticket({ sucursal: sucursalId, codigo }: TicketProps) {
         />
       ) : venta.estado === "pagado" ? (
         <EstadoPagado venta={venta} sucursal={sucursal} />
+      ) : venta.estado === "listo" ? (
+        <EstadoListo venta={venta} sucursal={sucursal} />
       ) : venta.estado === "en_camino" ? (
         <EstadoEnCamino venta={venta} />
       ) : venta.estado === "retirado" ? (
