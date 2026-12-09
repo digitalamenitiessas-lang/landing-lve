@@ -82,5 +82,6 @@ export function catalogoDemo(sucursal: SucursalId): Catalogo {
     },
     dias_retiro: [],
     vencimiento_horas: 48,
+    descuento_transferencia: 0,
   };
 }

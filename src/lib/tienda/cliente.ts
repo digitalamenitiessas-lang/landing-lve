@@ -217,6 +217,7 @@ function catalogoSinTienda(): Catalogo {
     whatsapp: null,
     retiro: { direccion: null, horario: null, indicaciones: null, franjas: [] },
     vencimiento_horas: 48,
+    descuento_transferencia: 0,
     dias_retiro: [],
   };
 }
