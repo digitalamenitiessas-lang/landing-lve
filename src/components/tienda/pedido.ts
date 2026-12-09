@@ -321,3 +321,23 @@ export function resumenPromo(promo: PromoPublica, formatear: (n: number) => stri
       return `Llevás ${promo.lleva}, pagás ${promo.paga}`;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Descuento por transferencia (estimación: lo confirma la sucursal)    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Pesos que se descuentan por pagar con transferencia: el porcentaje sobre los
+ * productos (con la promo ya restada; el envío no se descuenta), en pesos
+ * enteros. Igual que calcularDescuentoTransferencia() de la sucursal.
+ */
+export function descuentoTransferencia(subtotal: number, descuentoPromo: number, porcentaje: number): number {
+  const base = Math.max(0, subtotal - Math.max(0, descuentoPromo));
+  if (porcentaje <= 0 || base <= 0) return 0;
+  return Math.min(base, Math.round((base * porcentaje) / 100));
+}
+
+/** Precio unitario pagando por transferencia (para mostrar al lado del de lista). */
+export function precioConTransferencia(precio: number, porcentaje: number): number {
+  return porcentaje > 0 ? precio - Math.round((precio * porcentaje) / 100) : precio;
+}

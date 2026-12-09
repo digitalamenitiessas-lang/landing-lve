@@ -36,9 +36,23 @@ export default function Detalle({ venta }: { venta: VentaPublica }) {
             <p className="shrink-0 font-semibold tabular-nums">−{formatPesos(venta.descuento.monto)}</p>
           </li>
         ) : null}
+        {venta.descuento_transferencia && venta.descuento_transferencia.monto > 0 ? (
+          <li className="flex items-start justify-between gap-3 py-2.5 text-verde">
+            <p className="font-semibold">
+              Descuento por transferencia ({venta.descuento_transferencia.porcentaje}%)
+            </p>
+            <p className="shrink-0 font-semibold tabular-nums">
+              −{formatPesos(venta.descuento_transferencia.monto)}
+            </p>
+          </li>
+        ) : null}
       </ul>
       <p className="mt-3 flex items-baseline justify-between gap-3">
-        <span className="titulo-afiche text-2xl">Total</span>
+        <span className="titulo-afiche text-2xl">
+          {venta.descuento_transferencia && venta.descuento_transferencia.monto > 0
+            ? "Total por transferencia"
+            : "Total"}
+        </span>
         <span className="titulo-afiche text-3xl text-verde tabular-nums">
           {formatPesos(venta.total)}
         </span>

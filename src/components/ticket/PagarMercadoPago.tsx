@@ -27,6 +27,9 @@ export default function PagarMercadoPago({ venta, sucursalId, token }: Props) {
   const [error, setError] = useState<string | null>(null);
   // El ticket se muestra recién en el navegador (necesita el token): leer la URL acá no rompe la hidratación.
   const [volvio] = useState(volvioDeMercadoPago);
+  // Mercado Pago cobra el precio de lista: sin el descuento por transferencia.
+  const montoMp = venta.total_mercadopago ?? venta.total;
+  const sinDescuento = (venta.descuento_transferencia?.monto ?? 0) > 0;
 
   async function pagar() {
     if (abriendo) return;
@@ -50,10 +53,22 @@ export default function PagarMercadoPago({ venta, sucursalId, token }: Props) {
   }
 
   return (
-    <div className="rounded-xl border-2 border-[#009ee3]/50 bg-white/90 p-4 shadow-[0_2px_0_rgb(30_26_21/0.06)] sm:p-5">
-      <h3 className="titulo-afiche text-2xl text-verde sm:text-[1.7rem]">Pagá online</h3>
+    <div
+      className={
+        sinDescuento
+          ? "rounded-xl border-2 border-tinta/15 bg-white/70 p-4 sm:p-5"
+          : "rounded-xl border-2 border-[#009ee3]/50 bg-white/90 p-4 shadow-[0_2px_0_rgb(30_26_21/0.06)] sm:p-5"
+      }
+    >
+      <h3 className="titulo-afiche text-2xl text-verde sm:text-[1.7rem]">Pagá con Mercado Pago</h3>
       <p className="mt-1 text-base text-tinta-suave">
         Con tarjeta, débito o dinero en cuenta. Se confirma solo: no hace falta mandar comprobante.
+        {sinDescuento ? (
+          <strong className="font-semibold text-tinta">
+            {" "}
+            Ojo: con Mercado Pago no tenés el descuento por transferencia.
+          </strong>
+        ) : null}
       </p>
       {volvio ? (
         <p role="status" className="mt-3 rounded-lg bg-[#009ee3]/10 p-3 text-base font-semibold text-tinta">
@@ -64,7 +79,11 @@ export default function PagarMercadoPago({ venta, sucursalId, token }: Props) {
         type="button"
         onClick={() => void pagar()}
         aria-disabled={abriendo || undefined}
-        className="boton mt-4 min-h-14 w-full bg-[#009ee3] text-lg text-white hover:bg-[#0088c4]"
+        className={
+          sinDescuento
+            ? "boton mt-4 min-h-12 w-full border-2 border-[#009ee3] bg-white text-base text-[#007bb5] hover:bg-[#009ee3]/10"
+            : "boton mt-4 min-h-14 w-full bg-[#009ee3] text-lg text-white hover:bg-[#0088c4]"
+        }
       >
         {abriendo ? (
           <>
@@ -74,7 +93,7 @@ export default function PagarMercadoPago({ venta, sucursalId, token }: Props) {
         ) : (
           <>
             <CreditCard aria-hidden="true" className="size-5" />
-            Pagar {formatPesos(venta.total)} con Mercado Pago
+            Pagar {formatPesos(montoMp)} con Mercado Pago
           </>
         )}
       </button>

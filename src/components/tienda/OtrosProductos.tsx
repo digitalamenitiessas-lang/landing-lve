@@ -9,7 +9,7 @@ import { copiarTexto } from "@/components/ticket/copiar";
 import { formatPesos } from "@/lib/formato";
 import type { Opcion, Producto, PromoPublica } from "@/lib/tienda/contrato";
 
-import { cantidadMaxima, etiquetaPromo, promosDe, valoresVisibles, type CampoForm, type ErroresCampo } from "./pedido";
+import { cantidadMaxima, etiquetaPromo, precioConTransferencia, promosDe, valoresVisibles, type CampoForm, type ErroresCampo } from "./pedido";
 
 /** Campo de error de una opción de un producto que no es el café. */
 export const campoOpcionExtra = (productoId: string, opcionId: string): CampoForm =>
@@ -30,6 +30,8 @@ type Props = {
   onOpcion: (producto: Producto, opcion: Opcion, valorId: string) => void;
   /** Sucursal elegida, para el link directo al producto. */
   sucursal: string | null;
+  /** % de descuento pagando por transferencia (0 = sin descuento). */
+  descuentoTransferencia?: number;
 };
 
 /** Comparte (o copia) el link directo: /?sucursal=…&producto=slug#cafe */
@@ -75,6 +77,7 @@ export default function OtrosProductos({
   onCantidad,
   onOpcion,
   sucursal,
+  descuentoTransferencia = 0,
 }: Props) {
   if (productos.length === 0) return null;
   return (
@@ -129,6 +132,11 @@ export default function OtrosProductos({
                   </p>
                   {p.descripcion && <p className="mt-1 text-base leading-snug text-tinta-suave">{p.descripcion}</p>}
                   <p className="mt-1 text-xl font-bold text-rojo-oscuro tabular-nums">{formatPesos(p.precio)}</p>
+                  {descuentoTransferencia > 0 && (
+                    <p className="text-base font-semibold text-verde tabular-nums">
+                      {formatPesos(precioConTransferencia(p.precio, descuentoTransferencia))} por transferencia
+                    </p>
+                  )}
                 </div>
 
                 {cantidad > 0 &&

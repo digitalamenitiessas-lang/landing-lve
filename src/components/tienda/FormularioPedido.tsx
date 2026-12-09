@@ -60,6 +60,8 @@ import {
   leerDatosRecordados,
   etiquetaPromo,
   mejorPromo,
+  descuentoTransferencia,
+  precioConTransferencia,
   mensajeDeError,
   promosDe,
   normalizarOpciones,
@@ -471,7 +473,11 @@ export default function FormularioPedido() {
   const promos = catalogo?.promos ?? [];
   const promoEstimada = mejorPromo(promos, lineas, costoEnvio);
   const codigoLimpio = codigo.trim().toUpperCase();
-  const total = Math.max(subtotal + costoEnvio - (promoEstimada?.monto ?? 0), 0);
+  const totalLista = Math.max(subtotal + costoEnvio - (promoEstimada?.monto ?? 0), 0);
+  const pctTransferencia = catalogo?.descuento_transferencia ?? 0;
+  const descTransferencia = descuentoTransferencia(subtotal, promoEstimada?.monto ?? 0, pctTransferencia);
+  /** Lo que paga por transferencia (el medio por defecto). */
+  const total = Math.max(totalLista - descTransferencia, 0);
 
 
   // Cuando llega el catálogo: aplicar "Pedir lo mismo" o el producto del link.
@@ -546,7 +552,11 @@ export default function FormularioPedido() {
         : motivoBloqueo
           ? `${tituloBloqueo}.`
           : producto
-            ? `Precio de la sucursal ${sucursal.nombre}: ${formatPesos(producto.precio)} cada bolsa.`
+            ? `Precio de la sucursal ${sucursal.nombre}: ${formatPesos(producto.precio)} cada bolsa${
+                (catalogo?.descuento_transferencia ?? 0) > 0
+                  ? ` (${formatPesos(precioConTransferencia(producto.precio, catalogo?.descuento_transferencia ?? 0))} por transferencia)`
+                  : ""
+              }.`
             : "";
 
   /* ---------------- handlers ---------------- */
@@ -1117,6 +1127,7 @@ export default function FormularioPedido() {
                 onOpcion={elegirOpcionExtra}
                 promos={promos}
                 sucursal={sucursalId}
+                descuentoTransferencia={pctTransferencia}
               />
               {!cafeDisponible && err("cantidad") && (
                 <MensajeError id={idErr("cantidad")}>{err("cantidad")}</MensajeError>
@@ -1545,12 +1556,31 @@ export default function FormularioPedido() {
                   Código {codigoLimpio}: el descuento se confirma en el ticket.
                 </p>
               )}
+              {descTransferencia > 0 && (
+                <p className="mt-1 flex justify-between gap-3 text-base font-semibold text-verde">
+                  <span>Pagando por transferencia ({pctTransferencia}% off)</span>
+                  <span className="tabular-nums">−{formatPesos(descTransferencia)}</span>
+                </p>
+              )}
               <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-t-2 border-tinta/15 pt-3">
-                <span className="text-lg font-bold text-tinta">Total</span>
+                <span className="text-lg font-bold text-tinta">
+                  {descTransferencia > 0 ? "Total con transferencia" : "Total"}
+                </span>
                 <output aria-live="polite" className="titulo-afiche text-5xl text-rojo-oscuro">
                   {formatPesos(total)}
                 </output>
               </div>
+              {descTransferencia > 0 && (
+                <p className="mt-2 rounded-lg bg-verde/10 px-3 py-2 text-base font-semibold text-verde">
+                  Ahorrás {formatPesos(descTransferencia)} pagando por transferencia.
+                  {catalogo?.pago_online?.mercadopago ? (
+                    <span className="font-normal text-tinta-suave">
+                      {" "}
+                      Con Mercado Pago son {formatPesos(totalLista)}.
+                    </span>
+                  ) : null}
+                </p>
+              )}
               <p className="mt-2 text-base text-tinta-suave">
                 Precios de la sucursal {sucursal.nombre}
               </p>
@@ -1609,7 +1639,9 @@ export default function FormularioPedido() {
           </button>
           <p id={f("aclaracion")} className="mt-3 text-base text-tinta-suave">
             {catalogo?.pago_online?.mercadopago
-              ? "Todavía no pagás nada: en el ticket pagás con Mercado Pago o por transferencia."
+              ? pctTransferencia > 0
+                ? `Todavía no pagás nada: en el ticket te damos el alias para transferir con ${pctTransferencia}% off (o pagás con Mercado Pago, sin descuento).`
+                : "Todavía no pagás nada: en el ticket pagás con Mercado Pago o por transferencia."
               : "Todavía no pagás nada: en el ticket te damos el alias y el monto exacto."}
             {catalogo && vendiendo && (
               <>
@@ -1647,6 +1679,7 @@ export default function FormularioPedido() {
                 {lineas.reduce((acc, l) => acc + l.cantidad, 0)}{" "}
                 {lineas.reduce((acc, l) => acc + l.cantidad, 0) === 1 ? "producto" : "productos"}
                 {promoEstimada ? " · con promo" : ""}
+                {descTransferencia > 0 ? ` · ${pctTransferencia}% off por transferencia` : ""}
               </p>
               <p className="titulo-afiche text-3xl leading-none text-rojo-oscuro tabular-nums">{formatPesos(total)}</p>
             </div>

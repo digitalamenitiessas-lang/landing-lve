@@ -40,6 +40,8 @@ export default function PasosPago({
   const hayCbu = cbu !== null;
   const hayDatos = hayAlias || hayCbu;
   const mensaje = mensajeComprobante(venta, sucursal);
+  const ahorro = venta.descuento_transferencia?.monto ?? 0;
+  const pctAhorro = venta.descuento_transferencia?.porcentaje ?? 0;
 
   return (
     <section aria-labelledby="titulo-pasos" className="mt-8">
@@ -47,18 +49,14 @@ export default function PasosPago({
         Tarea para el hogar
       </h2>
       <p className="mt-1 text-base text-tinta-suave">
-        {conMercadoPago
-          ? "Para que tu pedido quede reservado, pagalo online o por transferencia:"
-          : "Para que tu café quede reservado, hacé estos pasos:"}
+        Para que tu pedido quede reservado, hacé estos pasos:
       </p>
 
-      {conMercadoPago && token ? (
-        <>
-          <div className="mt-5">
-            <PagarMercadoPago venta={venta} sucursalId={sucursal.id} token={token} />
-          </div>
-          <p className="a-mano mt-6 text-2xl text-tinta-suave">O por transferencia:</p>
-        </>
+      {ahorro > 0 ? (
+        <p className="mt-4 rounded-xl border-2 border-verde/40 bg-verde/10 p-4 text-lg font-bold text-verde">
+          Pagando por transferencia ahorrás {formatPesos(ahorro)}
+          <span className="font-semibold"> ({pctAhorro}% off en los productos).</span>
+        </p>
       ) : null}
 
       <ol className="mt-5 space-y-4">
@@ -198,6 +196,15 @@ export default function PasosPago({
           </p>
         </PasoPago>
       </ol>
+
+      {conMercadoPago && token ? (
+        <div className="mt-8">
+          <p className="a-mano text-2xl text-tinta-suave">¿Preferís pagar online?</p>
+          <div className="mt-3">
+            <PagarMercadoPago venta={venta} sucursalId={sucursal.id} token={token} />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -154,6 +154,8 @@ export const CatalogoSchema = z.object({
   acepta_codigos: z.boolean().optional(),
   /** Medios de pago online de la sucursal (además de la transferencia). */
   pago_online: z.object({ mercadopago: z.boolean() }).optional(),
+  /** Porcentaje de descuento por pagar con transferencia, sobre los productos (0 = sin descuento). */
+  descuento_transferencia: z.number().int().min(0).max(50).optional().default(0),
   /** Horas que se reserva un pedido sin pagar antes de cancelarse. */
   vencimiento_horas: z.number().int().positive(),
   /** Días que se pueden elegir para retirar (si hay franjas). */
@@ -217,6 +219,13 @@ export const VentaPublicaSchema = z.object({
     .optional(),
   /** Medios de pago online de la sucursal: con mercadopago el ticket ofrece "Pagar con Mercado Pago". */
   pago_online: z.object({ mercadopago: z.boolean() }).optional(),
+  /** Descuento por pagar con transferencia (ya restado del total). Con Mercado Pago no se aplica. */
+  descuento_transferencia: z
+    .object({ porcentaje: z.number().nonnegative(), monto: z.number().nonnegative() })
+    .nullable()
+    .optional(),
+  /** Lo que cobra Mercado Pago: el total sin el descuento por transferencia. */
+  total_mercadopago: z.number().nonnegative().optional(),
   /** Cómo se pagó (null mientras está pendiente). */
   pago_metodo: z.enum(["transferencia", "mercadopago"]).nullable().optional(),
   /** Cuándo dijo que pasa a retirar ("Mañana (Jue 11/12) · Tarde (16 a 20)"). */
