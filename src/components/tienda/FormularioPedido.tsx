@@ -2,9 +2,11 @@
 
 import clsx from "clsx";
 import {
+  ArrowRight,
   Bike,
   Check,
   CircleAlert,
+  Clock,
   LoaderCircle,
   MapPin,
   Minus,
@@ -208,6 +210,18 @@ function MensajeError({ id, children }: { id: string; children: ReactNode }) {
 /* Formulario                                                          */
 /* ------------------------------------------------------------------ */
 
+/** Número de paso en un círculo, al lado del título de cada parte del formulario. */
+function NumeroPaso({ n }: { n: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="mr-2.5 inline-grid size-9 -translate-y-1 place-items-center rounded-full border-2 border-current align-middle font-sans text-lg font-bold"
+    >
+      {n}
+    </span>
+  );
+}
+
 export default function FormularioPedido() {
   const router = useRouter();
   const uid = useId();
@@ -385,16 +399,20 @@ export default function FormularioPedido() {
   const vendiendo = Boolean(catalogo?.venta_habilitada && (cafeDisponible || otros.length > 0));
   const bloqueado = Boolean(catalogo && !vendiendo);
   /** Por qué no se puede comprar: venta pausada, café agotado o todavía sin producto. */
-  const motivoBloqueo: "pausada" | "agotado" | "sin-producto" | null =
+  const motivoBloqueo: "horario" | "pausada" | "agotado" | "sin-producto" | null =
     !catalogo || vendiendo
       ? null
       : !catalogo.venta_habilitada
-        ? "pausada"
+        ? catalogo.fuera_de_horario
+          ? "horario"
+          : "pausada"
         : producto
           ? "agotado"
           : "sin-producto";
   const tituloBloqueo =
-    motivoBloqueo === "pausada"
+    motivoBloqueo === "horario"
+      ? "Ahora no estamos tomando pedidos"
+      : motivoBloqueo === "pausada"
       ? "La venta web está pausada en esta sucursal"
       : motivoBloqueo === "agotado"
         ? "Agotado en esta sucursal"
@@ -782,6 +800,14 @@ export default function FormularioPedido() {
   const err = (campo: CampoForm) => errores[campo];
   const idErr = (campo: CampoForm) => f(`err-${campo.replace(":", "-")}`);
 
+  // Pasos numerados: cambian según la sucursal (envío y franjas son opcionales).
+  let ultimoPaso = 2;
+  const pasoEntrega = envio ? ++ultimoPaso : 0;
+  const pasoFranja = pideFranja ? ++ultimoPaso : 0;
+  const pasoDatos = ++ultimoPaso;
+  const pasoResumen = ++ultimoPaso;
+  const otraSucursal = SUCURSALES.find((s) => s.id !== sucursalId) ?? null;
+
   return (
     <form
       ref={formulario}
@@ -820,7 +846,10 @@ export default function FormularioPedido() {
           className="mt-8"
           aria-describedby={ids(err("sucursal") && idErr("sucursal"))}
         >
-          <legend className="text-xl font-bold text-tinta">¿De qué sucursal?</legend>
+          <legend className="titulo-afiche text-3xl text-verde">
+            <NumeroPaso n={1} />
+            ¿De qué sucursal?
+          </legend>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {SUCURSALES.map((s) => (
               <label
@@ -901,7 +930,7 @@ export default function FormularioPedido() {
             </div>
           )}
 
-          {catalogo?.mensaje && (
+          {catalogo?.mensaje && motivoBloqueo !== "horario" && (
             <div
               role="note"
               className="relative mb-6 max-w-sm rotate-1 bg-[#fbe38e] px-5 pt-6 pb-4 shadow-[0_10px_18px_-10px_rgb(0_0_0/0.45)]"
@@ -915,23 +944,41 @@ export default function FormularioPedido() {
           )}
 
           {motivoBloqueo && (
-            <div className="rounded-xl border-2 border-tinta/30 bg-white/70 p-4">
-              {/* Agotado o pausado: se muestra el café, sin precio (agotado llega con precio 0). */}
-              {producto && (
-                <p className="mb-1 text-lg font-bold text-tinta">
-                  {producto.nombre}
-                  {producto.presentacion && (
-                    <span className="font-semibold text-tinta-suave"> · {producto.presentacion}</span>
-                  )}
-                </p>
-              )}
-              <p className="titulo-afiche text-2xl text-verde">{tituloBloqueo}</p>
-              <p className="mt-2 text-base text-tinta-suave">
-                {SUCURSALES.length > 1
-                  ? "Probá en la otra sucursal o volvé a pasar por acá en unos días."
-                  : "Volvé a pasar por acá en unos días."}
+            <div className="rounded-xl border-2 border-tinta/30 bg-white/80 p-5">
+              <p className="flex items-center gap-2 titulo-afiche text-2xl text-rojo-oscuro sm:text-3xl">
+                <Clock aria-hidden="true" className="size-6 shrink-0" />
+                {tituloBloqueo}
               </p>
+              <p className="mt-2 text-lg text-tinta">
+                {motivoBloqueo === "horario"
+                  ? catalogo?.mensaje ?? "Volvé más tarde."
+                  : motivoBloqueo === "agotado" && producto
+                    ? `Se nos terminó el ${producto.nombre.toLowerCase()} por ahora.`
+                    : `En ${sucursal?.nombre ?? "esta sucursal"} no estamos vendiendo por la web en este momento.`}
+              </p>
+              <p className="mt-1 text-base text-tinta-suave">
+                {motivoBloqueo === "horario"
+                  ? "Volvé en ese horario y hacé tu pedido en un minuto."
+                  : "Volvé a pasar en unos días o seguinos en Instagram para enterarte."}
+              </p>
+              {otraSucursal && (
+                <button
+                  type="button"
+                  onClick={() => elegirSucursal(otraSucursal.id)}
+                  className="boton boton-verde mt-4 w-full sm:w-auto"
+                >
+                  Ver en {otraSucursal.nombre}
+                  <ArrowRight aria-hidden="true" className="size-5" />
+                </button>
+              )}
             </div>
+          )}
+
+          {vendiendo && (
+            <p className="titulo-afiche mb-4 text-3xl text-verde">
+              <NumeroPaso n={2} />
+              ¿Qué llevás?
+            </p>
           )}
 
           {producto && vendiendo && !cafeDisponible && (
@@ -1104,10 +1151,16 @@ export default function FormularioPedido() {
           )}
         </div>
 
+        {/* Sin poder comprar (pausada, fuera de horario o agotado) no se muestra el resto del formulario. */}
+        {!bloqueado && (
+          <>
         {/* ---------------- Entrega (solo si la sucursal hace envíos) ---------------- */}
         {envio && (
           <fieldset disabled={bloqueado || enviando} className="mt-10 space-y-4">
-            <legend className="titulo-afiche text-3xl text-verde">¿Cómo lo recibís?</legend>
+            <legend className="titulo-afiche text-3xl text-verde">
+              <NumeroPaso n={pasoEntrega} />
+              ¿Cómo lo recibís?
+            </legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {(["retiro", "envio"] as const).map((tipo) => (
                 <label
@@ -1230,7 +1283,10 @@ export default function FormularioPedido() {
             className="mt-10 space-y-4"
             aria-describedby={ids(err("franja") && idErr("franja"))}
           >
-            <legend className="titulo-afiche text-3xl text-verde">¿Cuándo pasás?</legend>
+            <legend className="titulo-afiche text-3xl text-verde">
+              <NumeroPaso n={pasoFranja} />
+              ¿Cuándo pasás?
+            </legend>
             <div>
               <label htmlFor={f("franja-dia")} className="block text-lg font-bold text-tinta">
                 Día
@@ -1284,7 +1340,10 @@ export default function FormularioPedido() {
 
         {/* ---------------- Datos ---------------- */}
         <fieldset disabled={bloqueado || enviando} className="mt-10 space-y-6">
-          <legend className="titulo-afiche text-3xl text-verde">Tus datos</legend>
+          <legend className="titulo-afiche text-3xl text-verde">
+            <NumeroPaso n={pasoDatos} />
+            Tus datos
+          </legend>
 
           <div>
             <label htmlFor={f("nombre")} className="block text-lg font-bold text-tinta">
@@ -1383,6 +1442,8 @@ export default function FormularioPedido() {
             Recordar mis datos en este dispositivo
           </label>
         </fieldset>
+          </>
+        )}
 
         {/* Honeypot: invisible para personas, tentador para bots. Nombre y etiqueta sin
             significado para que ningún autocompletado lo llene, y display:none (`hidden`):
@@ -1436,12 +1497,15 @@ export default function FormularioPedido() {
         )}
 
         {/* ---------------- Resumen ---------------- */}
+        {!bloqueado && (
+          <>
         <section
           aria-labelledby={f("resumen")}
           className="mt-10 rounded-xl border-2 border-dashed border-tinta/40 bg-papel/80 p-5"
         >
-          <h4 id={f("resumen")} className="titulo-afiche text-2xl text-verde">
-            Resumen
+          <h4 id={f("resumen")} className="titulo-afiche text-3xl text-verde">
+            <NumeroPaso n={pasoResumen} />
+            Revisá tu pedido
           </h4>
           {vendiendo && sucursal && lineas.length > 0 ? (
             <>
@@ -1571,6 +1635,8 @@ export default function FormularioPedido() {
             .
           </p>
         </div>
+          </>
+        )}
       </div>
 
       {vendiendo && lineas.length > 0 && formVisible && !envioVisible && !enviando && (

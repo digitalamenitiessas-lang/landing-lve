@@ -178,29 +178,47 @@ export default function OtrosProductos({
 
                 <Compartir producto={p} sucursal={sucursal} />
 
-                <div className="mt-auto flex items-center gap-3" role="group" aria-label={`Cantidad de ${p.nombre}`}>
+                {cantidad === 0 ? (
                   <button
                     type="button"
-                    onClick={() => onCantidad(p, cantidad - 1)}
-                    disabled={cantidad <= 0}
-                    aria-label={`Uno menos de ${p.nombre}`}
-                    className={BOTON_CANTIDAD}
-                  >
-                    <Minus aria-hidden="true" className="size-5" strokeWidth={2.6} />
-                  </button>
-                  <output aria-live="polite" className="min-w-10 text-center titulo-afiche text-3xl text-tinta">
-                    {cantidad}
-                  </output>
-                  <button
-                    type="button"
-                    onClick={() => onCantidad(p, cantidad + 1)}
-                    disabled={cantidad >= maximo}
-                    aria-label={`Uno más de ${p.nombre}`}
-                    className={BOTON_CANTIDAD}
+                    onClick={() => onCantidad(p, 1)}
+                    className="boton boton-verde mt-auto w-full"
                   >
                     <Plus aria-hidden="true" className="size-5" strokeWidth={2.6} />
+                    Agregar al pedido
+                    <span className="sr-only"> {p.nombre}</span>
                   </button>
-                </div>
+                ) : (
+                  <div className="mt-auto space-y-2">
+                    <p className="flex items-center gap-1.5 text-base font-semibold text-verde">
+                      <Check aria-hidden="true" className="size-4.5" strokeWidth={3} />
+                      En tu pedido
+                    </p>
+                    <div className="flex items-center gap-3" role="group" aria-label={`Cantidad de ${p.nombre}`}>
+                      <button
+                        type="button"
+                        onClick={() => onCantidad(p, cantidad - 1)}
+                        aria-label={cantidad === 1 ? `Sacar ${p.nombre} del pedido` : `Uno menos de ${p.nombre}`}
+                        className={BOTON_CANTIDAD}
+                      >
+                        <Minus aria-hidden="true" className="size-5" strokeWidth={2.6} />
+                      </button>
+                      <output aria-live="polite" className="min-w-10 text-center titulo-afiche text-3xl text-tinta">
+                        {cantidad}
+                      </output>
+                      <button
+                        type="button"
+                        onClick={() => onCantidad(p, cantidad + 1)}
+                        disabled={cantidad >= maximo}
+                        aria-label={`Uno más de ${p.nombre}`}
+                        className={BOTON_CANTIDAD}
+                      >
+                        <Plus aria-hidden="true" className="size-5" strokeWidth={2.6} />
+                      </button>
+                      {cantidad >= maximo && <span className="text-sm text-tinta-suave">Máximo {maximo}</span>}
+                    </div>
+                  </div>
+                )}
               </div>
             </li>
           );

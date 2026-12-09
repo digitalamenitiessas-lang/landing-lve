@@ -140,6 +140,8 @@ export const CatalogoSchema = z.object({
   venta_habilitada: z.boolean(),
   /** Aviso opcional para mostrar arriba del formulario ("Sin stock hasta el lunes"). */
   mensaje: z.string().nullable(),
+  /** Venta activa pero fuera del horario de la web: `mensaje` dice cuándo se toman pedidos. */
+  fuera_de_horario: z.boolean().optional().default(false),
   productos: z.array(ProductoSchema),
   pago: DatosPagoSchema,
   /** Número de WhatsApp en formato internacional, solo dígitos: 549381XXXXXXX */

@@ -64,6 +64,7 @@ export function catalogoDemo(sucursal: SucursalId): Catalogo {
     version: CONTRATO_VERSION,
     venta_habilitada: true,
     mensaje: null,
+    fuera_de_horario: false,
     productos: [productoDemo(sucursal)],
     pago: {
       alias: d.alias,

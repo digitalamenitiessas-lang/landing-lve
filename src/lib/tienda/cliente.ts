@@ -211,6 +211,7 @@ function catalogoSinTienda(): Catalogo {
     version: CONTRATO_VERSION,
     venta_habilitada: true,
     mensaje: null,
+    fuera_de_horario: false,
     productos: [],
     pago: { alias: null, cbu: null, titular: null, banco: null, cuit: null },
     whatsapp: null,
