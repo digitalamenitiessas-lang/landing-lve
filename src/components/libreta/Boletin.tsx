@@ -52,7 +52,7 @@ export function Boletin({ datos }: { datos: DatosLibreta }) {
     <section className="rounded-3xl bg-papel-claro p-5 ring-1 ring-tinta/10">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="titulo-afiche text-xl text-verde">Tu boletín</h2>
-        <p className="a-mano text-lg text-rojo">
+        <p className="a-mano text-lg text-rojo-oscuro">
           {ganadas}/{medallas.length} medallas
         </p>
       </div>
@@ -75,7 +75,7 @@ export function Boletin({ datos }: { datos: DatosLibreta }) {
             >
               <m.icono className="size-5" aria-hidden="true" />
             </span>
-            <span className={clsx("mt-1 text-[0.65rem] leading-tight", m.ok ? "font-bold text-tinta" : "text-tinta-suave")}>{m.nombre}</span>
+            <span className={clsx("mt-1 text-xs leading-tight", m.ok ? "font-bold text-tinta" : "text-tinta-suave")}>{m.nombre}</span>
             <span className="sr-only">{m.ok ? "Ganada" : `Falta: ${m.como}`}</span>
           </li>
         ))}
@@ -88,12 +88,12 @@ export function Boletin({ datos }: { datos: DatosLibreta }) {
 function Dato({ titulo, valor, icono, resaltar }: { titulo: string; valor: number | string; icono: React.ReactNode; resaltar?: boolean }) {
   return (
     <div className="rounded-2xl bg-white px-1 py-2 ring-1 ring-tinta/10">
-      <dt className="flex items-center justify-center gap-1 text-[0.65rem] font-semibold text-tinta-suave uppercase">
+      <dt className="flex items-center justify-center gap-1 text-xs font-semibold text-tinta-suave uppercase">
         {icono}
         <span className="sr-only">{titulo}</span>
       </dt>
       <dd className={clsx("titulo-afiche text-xl", resaltar ? "text-verde" : "text-tinta")}>{valor}</dd>
-      <p className="text-[0.62rem] text-tinta-suave" aria-hidden="true">
+      <p className="text-[0.7rem] text-tinta-suave" aria-hidden="true">
         {titulo}
       </p>
     </div>

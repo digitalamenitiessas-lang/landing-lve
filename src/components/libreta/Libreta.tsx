@@ -80,7 +80,7 @@ export default function Libreta() {
 
   return (
     <div className="mx-auto w-full max-w-md space-y-5">
-      {estado === "cargando" && <p className="py-16 text-center text-tinta-suave">Abriendo tu libreta…</p>}
+      {estado === "cargando" && <p role="status" className="py-16 text-center text-tinta-suave">Abriendo tu libreta…</p>}
       {estado === "fuera" && <Ingreso onListo={cargar} aviso={error} />}
       {estado === "dentro" && datos && (
         <Dentro
@@ -103,24 +103,47 @@ export default function Libreta() {
 /* Ingreso                                                             */
 /* ------------------------------------------------------------------ */
 
+const CLAVE_EMAIL = "lve_libreta_email";
+
 function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null }) {
   const [paso, setPaso] = useState<"email" | "codigo">("email");
-  const [email, setEmail] = useState("");
+  // El email no es secreto: se recuerda en este teléfono para no escribirlo cada vez.
+  const [email, setEmail] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem(CLAVE_EMAIL) ?? ""));
   const [codigo, setCodigo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reenviado, setReenviado] = useState(false);
+  const campoCodigo = useRef<HTMLInputElement>(null);
 
-  async function pedir(e: React.FormEvent) {
-    e.preventDefault();
+  async function mandar() {
     setEnviando(true);
     setError(null);
     try {
-      await llamar({ accion: "pedir_codigo", email });
-      setPaso("codigo");
+      const limpio = email.trim().toLowerCase();
+      await llamar({ accion: "pedir_codigo", email: limpio });
+      setEmail(limpio);
+      try {
+        localStorage.setItem(CLAVE_EMAIL, limpio);
+      } catch {}
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function pedir(e: React.FormEvent) {
+    e.preventDefault();
+    if (await mandar()) setPaso("codigo");
+  }
+
+  async function reenviar() {
+    setCodigo("");
+    if (await mandar()) {
+      setReenviado(true);
+      campoCodigo.current?.focus();
     }
   }
 
@@ -134,11 +157,15 @@ function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null
     } catch (err) {
       setError((err as Error).message);
       vibrar([30, 40, 30]);
+      // Se limpia para que el próximo código (o el pegado) vuelva a entrar solo.
+      setCodigo("");
+      requestAnimationFrame(() => campoCodigo.current?.focus());
     } finally {
       setEnviando(false);
     }
   }
 
+  const mensaje = error ?? aviso;
   return (
     <section className="lve-aparece rounded-3xl bg-papel-claro p-6 shadow-sm ring-1 ring-tinta/10">
       <p className="a-mano text-2xl text-rojo">Egresados LVE</p>
@@ -149,22 +176,30 @@ function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null
 
       {paso === "email" ? (
         <form onSubmit={pedir} className="mt-5 space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-sm font-semibold text-tinta">Tu email</span>
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="h-12 w-full rounded-xl border border-tinta/20 bg-white px-3 text-base"
-              placeholder="el mismo con el que te invitamos"
-            />
+          <label htmlFor="libreta-email" className="mb-1 block text-sm font-semibold text-tinta">
+            Tu email
           </label>
+          <input
+            id="libreta-email"
+            type="email"
+            inputMode="email"
+            required
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={!!mensaje || undefined}
+            aria-describedby={mensaje ? "libreta-error" : "libreta-email-ayuda"}
+            className="h-12 w-full rounded-xl border-2 border-tinta/60 bg-white px-3 text-base"
+            placeholder="el mismo con el que te invitamos"
+          />
           <button type="submit" disabled={enviando} aria-busy={enviando || undefined} className="boton boton-verde w-full">
             <Mail className="size-4" aria-hidden="true" /> {enviando ? "Mandando…" : "Mandame el código"}
           </button>
-          <p className="text-xs text-tinta-suave">Te llega un código de 6 números. No hace falta contraseña.</p>
+          <p id="libreta-email-ayuda" className="text-xs text-tinta-suave">
+            Te llega un código de 6 números. No hace falta contraseña.
+          </p>
         </form>
       ) : (
         <form
@@ -174,37 +209,61 @@ function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null
           }}
           className="mt-5 space-y-3"
         >
-          <p className="text-sm text-tinta">
-            Si <strong>{email}</strong> está en el padrón, te llegó un código. Revisá también correo no deseado.
+          <p className="text-sm text-tinta" aria-live="polite">
+            {reenviado ? "Te mandamos un código nuevo a " : "Si "}
+            <strong>{email}</strong>
+            {reenviado ? "." : " está en el padrón, te llegó un código."} Revisá también correo no deseado.
           </p>
+          <label htmlFor="libreta-codigo" className="sr-only">
+            Código de 6 números
+          </label>
           <input
+            ref={campoCodigo}
+            id="libreta-codigo"
+            name="one-time-code"
             inputMode="numeric"
+            pattern="[0-9]*"
             autoComplete="one-time-code"
-            maxLength={6}
             required
             autoFocus
             value={codigo}
             onChange={(e) => {
-              const c = e.target.value.replace(/\D/g, "");
+              // Sin maxLength: así se puede pegar "123 456" o "123-456" del mail sin que se corte.
+              const c = e.target.value.replace(/\D/g, "").slice(0, 6);
               setCodigo(c);
               // Al completar los 6 números entra solo (también con el autocompletado del teléfono).
               if (c.length === 6 && !enviando) void entrar(c);
             }}
-            aria-label="Código de 6 números"
-            className="h-14 w-full rounded-xl border border-tinta/20 bg-white text-center text-2xl tracking-[0.5em]"
+            aria-invalid={!!mensaje || undefined}
+            aria-describedby={mensaje ? "libreta-error" : undefined}
+            className="h-14 w-full rounded-xl border-2 border-tinta/60 bg-white text-center text-2xl tracking-[0.5em]"
             placeholder="000000"
           />
           <button type="submit" disabled={enviando || codigo.length !== 6} aria-busy={enviando || undefined} className="boton boton-verde w-full">
             {enviando ? "Entrando…" : "Entrar"}
           </button>
-          <button type="button" onClick={() => setPaso("email")} className="min-h-11 w-full text-sm font-semibold text-tinta-suave underline">
-            Usar otro email o pedir otro código
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => void reenviar()} disabled={enviando} className="min-h-11 text-sm font-semibold text-verde underline">
+              Mandame otro código
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPaso("email");
+                setCodigo("");
+                setError(null);
+                setReenviado(false);
+              }}
+              className="min-h-11 text-sm font-semibold text-tinta-suave underline"
+            >
+              Cambiar email
+            </button>
+          </div>
         </form>
       )}
-      {(error || aviso) && (
-        <p role="alert" className="mt-3 rounded-xl bg-rojo/10 px-3 py-2 text-sm font-semibold text-rojo-oscuro">
-          {error ?? aviso}
+      {mensaje && (
+        <p id="libreta-error" role="alert" className="mt-3 rounded-xl bg-rojo/10 px-3 py-2 text-sm font-semibold text-rojo-oscuro">
+          {mensaje}
         </p>
       )}
     </section>
@@ -518,18 +577,18 @@ function Tarea({ c, horas, onCambio }: { c: Contenido; horas: number; onCambio: 
               onChange={(e) => setLink(e.target.value)}
               placeholder="https://www.instagram.com/…"
               aria-label="Link de la publicación"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-tinta/20 bg-white px-3 text-sm"
+              className="h-11 min-w-0 flex-1 rounded-xl border-2 border-tinta/60 bg-white px-3 text-sm"
             />
             <button type="button" onClick={() => void pegar()} aria-label="Pegar el link copiado" className="flex size-11 shrink-0 items-center justify-center rounded-xl ring-1 ring-tinta/20">
               <Copy className="size-4" aria-hidden="true" />
             </button>
             <button type="submit" disabled={enviando} aria-busy={enviando || undefined} className="boton boton-verde shrink-0 px-4">
-              {enviando ? "…" : "Enviar"}
+              {enviando ? "Enviando…" : "Enviar"}
             </button>
           </div>
         </>
       )}
-      {error && <p className="mt-1 text-xs font-semibold text-rojo-oscuro">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-xs font-semibold text-rojo-oscuro">{error}</p>}
     </form>
   );
 }
@@ -601,6 +660,7 @@ function Contrato({
       <div
         className="mt-3 max-h-[55vh] overflow-y-auto rounded-2xl bg-white p-4 ring-1 ring-tinta/10"
         tabIndex={0}
+        role="region"
         aria-label="Texto del reglamento"
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -627,10 +687,16 @@ function Contrato({
             autoComplete="name"
             value={firma}
             onChange={(e) => setFirma(e.target.value)}
-            className="a-mano h-14 w-full rounded-xl border-b-2 border-tinta/40 bg-white px-3 text-2xl"
+            className="a-mano h-14 w-full rounded-xl border-b-2 border-tinta/60 bg-white px-3 text-2xl"
             placeholder={nombre}
+            aria-describedby="firma-ayuda"
           />
         </label>
+        {leyo && (!acepto || firma.trim().length < 5) && (
+          <p id="firma-ayuda" className="text-xs font-semibold text-tinta-suave">
+            {!acepto ? "Marcá la casilla de arriba para aceptar." : "Escribí tu nombre y apellido completos para firmar."}
+          </p>
+        )}
         <button type="submit" disabled={!leyo || !acepto || firma.trim().length < 5 || enviando} aria-busy={enviando || undefined} className="boton boton-verde w-full">
           <FileSignature className="size-4" aria-hidden="true" /> {enviando ? "Guardando…" : "Firmar y activar"}
         </button>

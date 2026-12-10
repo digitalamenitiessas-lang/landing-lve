@@ -59,6 +59,14 @@ export default function PasosPago({
         </p>
       ) : null}
 
+      {conMercadoPago && token ? (
+        <p className="mt-3 text-base">
+          <a href="#pagar-online" className="font-semibold text-verde underline underline-offset-4">
+            ¿Preferís tarjeta o dinero en cuenta? Pagá con Mercado Pago
+          </a>
+        </p>
+      ) : null}
+
       <ol className="mt-5 space-y-4">
         {/* 1. Alias / CBU */}
         <PasoPago
@@ -198,7 +206,7 @@ export default function PasosPago({
       </ol>
 
       {conMercadoPago && token ? (
-        <div className="mt-8">
+        <div id="pagar-online" tabIndex={-1} className="mt-8">
           <p className="a-mano text-2xl text-tinta-suave">¿Preferís pagar online?</p>
           <div className="mt-3">
             <PagarMercadoPago venta={venta} sucursalId={sucursal.id} token={token} />

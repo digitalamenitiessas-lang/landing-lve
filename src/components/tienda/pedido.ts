@@ -210,7 +210,8 @@ export function nuevaClave(): string {
 
 const CLAVE_DATOS = "lve:datos-cliente";
 
-export type DatosRecordados = { nombre: string; telefono: string; email: string };
+/** Datos del cliente que se recuerdan en el teléfono; la dirección, solo si alguna vez pidió envío. */
+export type DatosRecordados = { nombre: string; telefono: string; email: string; direccion?: string; referencias?: string };
 
 export function leerDatosRecordados(): DatosRecordados | null {
   try {
@@ -218,7 +219,10 @@ export function leerDatosRecordados(): DatosRecordados | null {
     if (!crudo) return null;
     const d = JSON.parse(crudo) as Partial<Record<keyof DatosRecordados, unknown>>;
     const texto = (v: unknown) => (typeof v === "string" ? v.slice(0, 120) : "");
-    return { nombre: texto(d.nombre), telefono: texto(d.telefono), email: texto(d.email) };
+    const salida: DatosRecordados = { nombre: texto(d.nombre), telefono: texto(d.telefono), email: texto(d.email) };
+    if (texto(d.direccion)) salida.direccion = texto(d.direccion);
+    if (texto(d.referencias)) salida.referencias = texto(d.referencias);
+    return salida;
   } catch {
     return null;
   }

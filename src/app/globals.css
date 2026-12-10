@@ -304,3 +304,8 @@ html[data-movimiento="pausado"] *::after {
 @media print {
   .no-imprimir { display: none !important; }
 }
+
+/* Mientras la barra fija del total está visible (celular), el campo con foco no queda tapado. */
+html:has([data-barra-total]) {
+  scroll-padding-bottom: 7.5rem;
+}

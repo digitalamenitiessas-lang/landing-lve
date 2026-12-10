@@ -16,7 +16,7 @@ export const campoOpcionExtra = (productoId: string, opcionId: string): CampoFor
   `opcion:x-${productoId}-${opcionId}`;
 
 const BOTON_CANTIDAD =
-  "grid size-11 place-items-center rounded-full border-2 border-tinta bg-white text-tinta transition-colors hover:bg-tinta hover:text-papel-claro disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-tinta";
+  "grid size-11 place-items-center rounded-full border-2 border-tinta bg-white text-tinta transition-colors hover:bg-tinta hover:text-papel-claro aria-disabled:cursor-not-allowed aria-disabled:opacity-35 aria-disabled:hover:bg-white aria-disabled:hover:text-tinta";
 
 type Props = {
   productos: readonly Producto[];
@@ -189,7 +189,12 @@ export default function OtrosProductos({
                 {cantidad === 0 ? (
                   <button
                     type="button"
-                    onClick={() => onCantidad(p, 1)}
+                    id={f(`agregar-${p.id}`)}
+                    onClick={() => {
+                      onCantidad(p, 1);
+                      // El botón se reemplaza por el selector: el foco pasa al "+".
+                      requestAnimationFrame(() => document.getElementById(f(`mas-${p.id}`))?.focus());
+                    }}
                     className="boton boton-verde mt-auto w-full"
                   >
                     <Plus aria-hidden="true" className="size-5" strokeWidth={2.6} />
@@ -205,7 +210,10 @@ export default function OtrosProductos({
                     <div className="flex items-center gap-3" role="group" aria-label={`Cantidad de ${p.nombre}`}>
                       <button
                         type="button"
-                        onClick={() => onCantidad(p, cantidad - 1)}
+                        onClick={() => {
+                          onCantidad(p, cantidad - 1);
+                          if (cantidad === 1) requestAnimationFrame(() => document.getElementById(f(`agregar-${p.id}`))?.focus());
+                        }}
                         aria-label={cantidad === 1 ? `Sacar ${p.nombre} del pedido` : `Uno menos de ${p.nombre}`}
                         className={BOTON_CANTIDAD}
                       >
@@ -216,8 +224,9 @@ export default function OtrosProductos({
                       </output>
                       <button
                         type="button"
-                        onClick={() => onCantidad(p, cantidad + 1)}
-                        disabled={cantidad >= maximo}
+                        id={f(`mas-${p.id}`)}
+                        onClick={() => cantidad < maximo && onCantidad(p, cantidad + 1)}
+                        aria-disabled={cantidad >= maximo || undefined}
                         aria-label={`Uno más de ${p.nombre}`}
                         className={BOTON_CANTIDAD}
                       >

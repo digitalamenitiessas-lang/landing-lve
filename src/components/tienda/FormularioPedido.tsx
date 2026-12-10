@@ -687,7 +687,15 @@ export default function FormularioPedido() {
       email: datos.email.trim() || null,
     };
     if (recordar) {
-      guardarDatosRecordados({ nombre: cliente.nombre, telefono: cliente.telefono, email: cliente.email ?? "" });
+      const previos = leerDatosRecordados();
+      guardarDatosRecordados({
+        nombre: cliente.nombre,
+        telefono: cliente.telefono,
+        email: cliente.email ?? "",
+        // Así el próximo envío no hay que escribir la dirección de nuevo.
+        direccion: conEnvio ? datos.direccion.trim() : previos?.direccion,
+        referencias: conEnvio ? datos.referencias.trim() : previos?.referencias,
+      });
     }
 
     const items = [
@@ -1079,10 +1087,10 @@ export default function FormularioPedido() {
                   <button
                     id={f("menos")}
                     type="button"
-                    onClick={() => cambiarCantidad(-1)}
-                    disabled={cantidadFinal <= minimoCafe}
+                    onClick={() => cantidadFinal > minimoCafe && cambiarCantidad(-1)}
+                    aria-disabled={cantidadFinal <= minimoCafe || undefined}
                     aria-label="Una bolsa menos"
-                    className="grid size-12 place-items-center rounded-full border-2 border-tinta bg-white text-tinta transition-colors hover:bg-tinta hover:text-papel-claro disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-tinta"
+                    className="grid size-12 place-items-center rounded-full border-2 border-tinta bg-white text-tinta transition-colors hover:bg-tinta hover:text-papel-claro aria-disabled:cursor-not-allowed aria-disabled:opacity-35 aria-disabled:hover:bg-white aria-disabled:hover:text-tinta"
                   >
                     <Minus aria-hidden="true" className="size-5" strokeWidth={2.6} />
                   </button>
@@ -1098,10 +1106,10 @@ export default function FormularioPedido() {
                   <button
                     id={f("mas")}
                     type="button"
-                    onClick={() => cambiarCantidad(1)}
-                    disabled={cantidadFinal >= maximo}
+                    onClick={() => cantidadFinal < maximo && cambiarCantidad(1)}
+                    aria-disabled={cantidadFinal >= maximo || undefined}
                     aria-label="Una bolsa más"
-                    className="grid size-12 place-items-center rounded-full border-2 border-tinta bg-white text-tinta transition-colors hover:bg-tinta hover:text-papel-claro disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-white disabled:hover:text-tinta"
+                    className="grid size-12 place-items-center rounded-full border-2 border-tinta bg-white text-tinta transition-colors hover:bg-tinta hover:text-papel-claro aria-disabled:cursor-not-allowed aria-disabled:opacity-35 aria-disabled:hover:bg-white aria-disabled:hover:text-tinta"
                   >
                     <Plus aria-hidden="true" className="size-5" strokeWidth={2.6} />
                   </button>
@@ -1228,7 +1236,7 @@ export default function FormularioPedido() {
                     id={f("direccion")}
                     name="direccion"
                     type="text"
-                    autoComplete="street-address"
+                    autoComplete="shipping address-line1"
                     maxLength={200}
                     value={datos.direccion}
                     onChange={cambiarDato("direccion")}
@@ -1672,7 +1680,7 @@ export default function FormularioPedido() {
       </div>
 
       {vendiendo && lineas.length > 0 && formVisible && !envioVisible && !enviando && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-tinta/20 bg-papel-claro/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_20px_-12px_rgb(0_0_0/0.4)] backdrop-blur lg:hidden">
+        <div data-barra-total className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-tinta/20 bg-papel-claro/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_20px_-12px_rgb(0_0_0/0.4)] backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm text-tinta-suave">
@@ -1688,6 +1696,8 @@ export default function FormularioPedido() {
               onClick={() => {
                 const reducir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
                 zonaEnvio.current?.scrollIntoView({ behavior: reducir ? "instant" : "smooth", block: "center" });
+                // El foco acompaña al scroll (teclado y lector de pantalla).
+                zonaEnvio.current?.querySelector<HTMLElement>("button[type=submit], input, select, textarea")?.focus({ preventScroll: true });
               }}
               className="boton boton-rojo shrink-0 px-5 text-lg"
             >

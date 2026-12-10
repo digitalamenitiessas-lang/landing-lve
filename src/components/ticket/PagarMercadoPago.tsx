@@ -82,7 +82,7 @@ export default function PagarMercadoPago({ venta, sucursalId, token }: Props) {
         className={
           sinDescuento
             ? "boton mt-4 min-h-12 w-full border-2 border-[#009ee3] bg-white text-base text-[#007bb5] hover:bg-[#009ee3]/10"
-            : "boton mt-4 min-h-14 w-full bg-[#009ee3] text-lg text-white hover:bg-[#0088c4]"
+            : "boton mt-4 min-h-14 w-full bg-[#007ab8] text-lg text-white hover:bg-[#00669a]"
         }
       >
         {abriendo ? (
@@ -98,7 +98,7 @@ export default function PagarMercadoPago({ venta, sucursalId, token }: Props) {
         )}
       </button>
       {error ? (
-        <p className="mt-2 flex items-start gap-1.5 text-base font-semibold text-rojo-oscuro">
+        <p role="alert" className="mt-2 flex items-start gap-1.5 text-base font-semibold text-rojo-oscuro">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-4.5 shrink-0" />
           <span>{error}</span>
         </p>

@@ -24,6 +24,12 @@ function useReloj() {
 }
 
 /** Inclinación del teléfono (o del mouse en la compu), de -1 a 1. */
+function sinMovimiento() {
+  return (
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.movimiento === "pausado"
+  );
+}
+
 function useInclinacion(ref: React.RefObject<HTMLDivElement | null>) {
   const [t, setT] = useState({ x: 0, y: 0 });
   // iPhone pide permiso con un toque; en Android funciona directo.
@@ -32,6 +38,8 @@ function useInclinacion(ref: React.RefObject<HTMLDivElement | null>) {
   );
 
   useEffect(() => {
+    // Respeta "reducir movimiento" del teléfono y el botón de pausar animaciones del sitio.
+    if (sinMovimiento()) return;
     const limitar = (v: number) => Math.max(-1, Math.min(1, v));
     const onOrient = (e: DeviceOrientationEvent) => {
       if (e.gamma == null || e.beta == null) return;
@@ -182,7 +190,6 @@ export function Carnet({ datos, bloqueo }: { datos: DatosLibreta; bloqueo: strin
     <div style={{ perspective: "900px" }}>
       <section
         ref={caja}
-        onClick={pedirPermiso ? () => void activar() : undefined}
         className="relative overflow-hidden rounded-[1.75rem] bg-verde text-tiza shadow-[0_18px_40px_-12px_rgb(0_89_56/0.55)] transition-transform duration-200 ease-out will-change-transform"
         style={
           {
@@ -196,7 +203,7 @@ export function Carnet({ datos, bloqueo }: { datos: DatosLibreta; bloqueo: strin
         <div className="relative px-5 pt-4 pb-3">
           <div className="lve-holo pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
           <div className="relative flex items-center justify-between gap-2">
-            <p className="font-display text-[0.7rem] tracking-[0.22em] uppercase text-tiza/80">Libreta de {perfil.tipo === "abanderado" ? "Abanderado" : "Egresado"}</p>
+            <p className="relative font-display text-xs tracking-[0.22em] uppercase text-tiza/80">Libreta de {perfil.tipo === "abanderado" ? "Abanderado" : "Egresado"}</p>
             <p className="font-mono text-xs text-sol">N° {numero}</p>
           </div>
           <div className="relative mt-3 flex items-center gap-4">
@@ -214,7 +221,7 @@ export function Carnet({ datos, bloqueo }: { datos: DatosLibreta; bloqueo: strin
             )}
             <div className="min-w-0">
               <h1 className="titulo-afiche text-2xl leading-tight">{perfil.nombre}</h1>
-              {perfil.instagram && <p className="text-sm text-tiza/85">@{perfil.instagram}</p>}
+              {perfil.instagram && <p className="text-sm text-tiza/85">@{perfil.instagram.replace(/^@+/, "")}</p>}
               <p className="a-mano text-lg text-sol">Promoción {promocion}</p>
             </div>
           </div>
@@ -223,10 +230,11 @@ export function Carnet({ datos, bloqueo }: { datos: DatosLibreta; bloqueo: strin
         <div className="relative bg-papel-claro px-5 pt-4 pb-5 text-tinta">
           {/* Reloj en vivo: prueba de que no es una captura */}
           <div className="mb-3 flex items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 font-bold tracking-wider text-rojo uppercase">
+            <span className="flex items-center gap-1.5 font-bold tracking-wider text-rojo-oscuro uppercase">
               <span className="lve-pulso size-2 rounded-full bg-rojo" aria-hidden="true" /> En vivo
             </span>
-            <span className="font-mono text-sm font-bold tabular-nums" aria-label={`Hora actual ${hora}`}>
+            <span className="font-mono text-sm font-bold tabular-nums">
+              <span className="sr-only">Hora actual </span>
               {hora}
             </span>
             <span className="truncate text-tinta-suave first-letter:uppercase">{dia}</span>
@@ -252,8 +260,9 @@ export function Carnet({ datos, bloqueo }: { datos: DatosLibreta; bloqueo: strin
               {qr && (
                 <div className="mt-3 flex items-center justify-center gap-3 text-verde">
                   <Anillo restante={restante} />
-                  <p className="font-mono text-3xl font-bold tracking-[0.25em] text-tinta tabular-nums" aria-label={`Código ${qr.codigo.split("").join(" ")}`}>
-                    {qr.codigo}
+                  <p className="font-mono text-3xl font-bold tracking-[0.25em] text-tinta tabular-nums">
+                    <span aria-hidden="true">{qr.codigo}</span>
+                    <span className="sr-only">Código {qr.codigo.split("").join(" ")}</span>
                   </p>
                 </div>
               )}
@@ -262,8 +271,12 @@ export function Carnet({ datos, bloqueo }: { datos: DatosLibreta; bloqueo: strin
               </p>
             </>
           )}
-          {perfil.vence_el && <p className="mt-2 text-center text-[0.7rem] text-tinta-suave">Válida hasta el {fecha(perfil.vence_el)} · Personal e intransferible</p>}
-          {pedirPermiso && <p className="mt-1 text-center text-[0.7rem] text-tinta-suave">Tocá el carnet para activar el holograma.</p>}
+          {perfil.vence_el && <p className="mt-2 text-center text-xs text-tinta-suave">Válida hasta el {fecha(perfil.vence_el)} · Personal e intransferible</p>}
+          {pedirPermiso && (
+            <button type="button" onClick={() => void activar()} className="mx-auto mt-1 flex min-h-11 items-center text-xs font-semibold text-tinta-suave underline">
+              Activar el holograma
+            </button>
+          )}
         </div>
       </section>
     </div>

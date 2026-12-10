@@ -1,15 +1,28 @@
 "use client";
 
 /** Sello de "¡Presente!" que aparece en vivo cuando la caja registra el consumo. */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { NOMBRE_CANJE, SUCURSAL, vibrar, type Canje } from "./tipos";
 
 export function Festejo({ canje, nombre, horas, onCerrar }: { canje: Canje; nombre: string; horas: number; onCerrar: () => void }) {
+  const boton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     vibrar([90, 50, 140]);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
+    // El foco entra al aviso, queda adentro (tiene un solo botón) y vuelve adonde estaba al cerrar.
+    const antes = document.activeElement as HTMLElement | null;
+    boton.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCerrar();
+      if (e.key === "Tab") {
+        e.preventDefault();
+        boton.current?.focus();
+      }
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      antes?.focus?.();
+    };
   }, [onCerrar]);
 
   const pide = canje.tipo === "carta" || canje.tipo === "menu";
@@ -40,7 +53,7 @@ export function Festejo({ canje, nombre, horas, onCerrar }: { canje: Canje; nomb
             Tenés <strong>{horas} horas</strong> para subir tu historia o posteo con <strong>@laviejaescuelatuc</strong> y pegar el link en tu libreta.
           </p>
         )}
-        <button type="button" onClick={onCerrar} className="boton boton-verde mt-5 w-full" autoFocus>
+        <button type="button" onClick={onCerrar} ref={boton} className="boton boton-verde mt-5 w-full">
           ¡Gracias!
         </button>
       </div>
