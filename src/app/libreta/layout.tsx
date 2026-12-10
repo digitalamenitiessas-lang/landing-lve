@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,9 +11,13 @@ import { INSTAGRAM_URL } from "@/config/sucursales";
  */
 export const metadata: Metadata = {
   title: "Mi libreta · Egresados LVE",
+  manifest: "/libreta.webmanifest",
+  appleWebApp: { capable: true, title: "Mi libreta", statusBarStyle: "default" },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
+
+export const viewport: Viewport = { themeColor: "#005938" };
 
 export default function LibretaLayout({ children }: { children: ReactNode }) {
   return (

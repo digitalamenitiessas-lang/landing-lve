@@ -1,0 +1,17 @@
+{
+  "name": "Mi libreta · La Vieja Escuela",
+  "short_name": "Mi libreta",
+  "description": "Credencial de Abanderado de La Vieja Escuela",
+  "id": "/libreta",
+  "start_url": "/libreta",
+  "scope": "/libreta",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4ede1",
+  "theme_color": "#005938",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

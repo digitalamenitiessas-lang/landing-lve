@@ -247,3 +247,60 @@ html[data-movimiento="pausado"] *::after {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Mi libreta (Egresados LVE)                                          */
+/* ------------------------------------------------------------------ */
+
+/* Franja holográfica: se mueve con la inclinación del teléfono (--holo-x/--holo-y)
+   y, si no hay sensor, deriva sola. Es difícil de imitar con una captura. */
+.lve-holo {
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgb(255 120 120 / 0.55) 30%,
+    rgb(255 230 120 / 0.55) 38%,
+    rgb(120 255 190 / 0.55) 46%,
+    rgb(120 190 255 / 0.55) 54%,
+    rgb(210 140 255 / 0.55) 62%,
+    transparent 72%
+  );
+  background-size: 300% 300%;
+  background-position: calc(50% + var(--holo-x, 0) * 4%) calc(50% + var(--holo-y, 0) * 4%);
+  mix-blend-mode: overlay;
+  animation: lve-holo 6s ease-in-out infinite alternate;
+}
+@keyframes lve-holo {
+  from { filter: hue-rotate(0deg); }
+  to { filter: hue-rotate(70deg); }
+}
+
+/* Punto "en vivo" */
+.lve-pulso {
+  animation: lve-pulso 1.6s ease-out infinite;
+}
+@keyframes lve-pulso {
+  0% { box-shadow: 0 0 0 0 rgb(214 64 44 / 0.7); }
+  100% { box-shadow: 0 0 0 10px rgb(214 64 44 / 0); }
+}
+
+/* Sello de "¡Presente!" cuando la caja registra el consumo */
+.lve-sello {
+  animation: lve-sello 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes lve-sello {
+  0% { transform: scale(2.6) rotate(-24deg); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+}
+.lve-aparece {
+  animation: lve-aparece 0.35s ease-out both;
+}
+@keyframes lve-aparece {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media print {
+  .no-imprimir { display: none !important; }
+}
