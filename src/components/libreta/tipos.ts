@@ -12,6 +12,20 @@ export type Contenido = {
   nota: string | null;
   canje: { tipo: TipoCanje; sucursal: Sucursal; fecha: string } | null;
 };
+export type TarjetaRed = {
+  red: "instagram" | "tiktok";
+  usuario: string;
+  url: string;
+  nombre: string | null;
+  foto_url: string | null;
+  seguidores: number | null;
+  seguidos: number | null;
+  publicaciones: number | null;
+  profesional: boolean | null;
+  error: string | null;
+  actualizado_at: string | null;
+};
+export type VerificacionCorta = { estado: "ok" | "revisar" | "sin_verificar"; motivo: string };
 export type DatosLibreta = {
   perfil: {
     numero?: number;
@@ -33,6 +47,11 @@ export type DatosLibreta = {
   historial: Canje[];
   horas_contenido: number;
   vencidas_para_suspender: number;
+  /** Redes (vienen si Santa Fe ya tiene la migración de redes). */
+  redes?: TarjetaRed[];
+  tiktok?: string | null;
+  verificaciones?: Record<string, VerificacionCorta>;
+  publicacion_mes?: { hecha: boolean; fecha: string | null; permalink: string | null };
 };
 
 export const NOMBRE_CANJE: Record<TipoCanje, string> = {

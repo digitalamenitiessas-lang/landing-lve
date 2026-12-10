@@ -8,11 +8,12 @@
  * Todo pasa por /api/libreta (el servidor de la landing habla con Santa Fe).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock, Copy, Download, FileSignature, LogOut, Mail, Share2, UserPlus, XCircle } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CheckCircle2, Clock, Copy, Download, FileSignature, LogOut, Mail, Share2, UserPlus, XCircle } from "lucide-react";
 import clsx from "clsx";
 import { Boletin } from "./Boletin";
 import { Carnet } from "./Carnet";
 import { Festejo } from "./Festejo";
+import { PublicacionDelMes, Redes } from "./Redes";
 import {
   faltan,
   fechaHora,
@@ -378,7 +379,9 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
         </section>
       )}
 
-      <Publicaciones items={pendientes} todas={datos.contenidos} horas={datos.horas_contenido} limite={datos.vencidas_para_suspender} onCambio={onRecargar} />
+      <Publicaciones datos={datos} items={pendientes} todas={datos.contenidos} horas={datos.horas_contenido} limite={datos.vencidas_para_suspender} onCambio={onRecargar} />
+
+      {datos.redes && <Redes datos={datos} onCambio={onRecargar} />}
 
       <Boletin datos={datos} />
 
@@ -453,16 +456,19 @@ function Beneficio({ titulo, sub, d }: { titulo: string; sub: string; d: Disp })
 /* ------------------------------------------------------------------ */
 
 function Publicaciones({
-  items, todas, horas, limite, onCambio,
-}: { items: Contenido[]; todas: Contenido[]; horas: number; limite: number; onCambio: () => void }) {
+  datos, items, todas, horas, limite, onCambio,
+}: { datos: DatosLibreta; items: Contenido[]; todas: Contenido[]; horas: number; limite: number; onCambio: () => void }) {
+  const verif = datos.verificaciones ?? {};
   const enviadas = todas.filter((c) => c.estado === "enviado" || c.estado === "aprobado").slice(0, 5);
   return (
     <section id="publicaciones" className="scroll-mt-6 rounded-3xl bg-papel-claro p-5 ring-1 ring-tinta/10">
       <h2 className="titulo-afiche text-xl text-verde">Tus publicaciones</h2>
       <p className="mt-1 text-xs text-tinta-suave">
-        Después de cada plato o menú tenés {horas} horas para publicar una historia o un posteo mencionando a @laviejaescuelatuc y pegar el link acá.
+        Después de cada plato o menú tenés {horas} horas para subir una historia mencionando a @laviejaescuelatuc. Si tu Instagram está cargado abajo, la mención en
+        historia se registra sola; si no, pegá el link acá. Además, una vez por mes, un posteo o reel en tu feed.
         {limite > 0 ? ` Con ${limite} sin subir, la libreta se suspende sola.` : ""}
       </p>
+      <PublicacionDelMes datos={datos} />
       {items.length === 0 ? (
         <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-verde">
           <CheckCircle2 className="size-4" aria-hidden="true" /> Estás al día.
@@ -481,7 +487,19 @@ function Publicaciones({
           {enviadas.map((c) => (
             <li key={c.id}>
               {c.canje ? `${NOMBRE_CANJE[c.canje.tipo]} del ${fechaHora(c.canje.fecha)}` : "Publicación"} ·{" "}
-              {c.estado === "aprobado" ? <span className="font-semibold text-verde">Aprobada</span> : "Enviada, en revisión"}
+              {c.estado === "aprobado" ? (
+                <span className="font-semibold text-verde">Aprobada</span>
+              ) : verif[c.id]?.estado === "ok" ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-verde">
+                  <BadgeCheck className="size-3.5" aria-hidden="true" /> Verificada, falta el OK del equipo
+                </span>
+              ) : verif[c.id]?.estado === "revisar" ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-rojo-oscuro">
+                  <AlertTriangle className="size-3.5" aria-hidden="true" /> {verif[c.id].motivo}
+                </span>
+              ) : (
+                "Enviada, en revisión"
+              )}
             </li>
           ))}
         </ul>
@@ -512,7 +530,8 @@ function Tarea({ c, horas, onCambio }: { c: Contenido; horas: number; onCambio: 
     setEnviando(true);
     setError(null);
     try {
-      await llamar({ accion: "contenido", id: c.id, link });
+      const r = await llamar<{ verificacion?: { estado: string; motivo: string } | null }>({ accion: "contenido", id: c.id, link });
+      if (r.verificacion?.estado === "revisar") setError(`Lo recibimos, pero ojo: ${r.verificacion.motivo}`);
       vibrar(40);
       onCambio();
     } catch (err) {
@@ -575,7 +594,7 @@ function Tarea({ c, horas, onCambio }: { c: Contenido; horas: number; onCambio: 
               inputMode="url"
               value={link}
               onChange={(e) => setLink(e.target.value)}
-              placeholder="https://www.instagram.com/…"
+              placeholder="Link de Instagram o TikTok"
               aria-label="Link de la publicación"
               className="h-11 min-w-0 flex-1 rounded-xl border-2 border-tinta/60 bg-white px-3 text-sm"
             />

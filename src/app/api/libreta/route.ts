@@ -12,7 +12,7 @@ import { errorLanding, ipDe, SIN_CACHE } from "../tienda/_comun";
 
 export const dynamic = "force-dynamic";
 
-const ACCIONES = new Set(["pedir_codigo", "entrar", "libreta", "qr", "aceptar", "contenido", "salir"]);
+const ACCIONES = new Set(["pedir_codigo", "entrar", "libreta", "qr", "aceptar", "contenido", "redes", "salir"]);
 
 function deOtroSitio(req: NextRequest): boolean {
   if (req.headers.get("sec-fetch-site") === "cross-site") return true;
