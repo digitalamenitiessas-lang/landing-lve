@@ -12,6 +12,7 @@ const LINKS = [
   { href: "#cafe", texto: "El café" },
   { href: "#sucursales", texto: "Sucursales" },
   { href: "#carta", texto: "Carta" },
+  { href: "/club", texto: "Club" },
 ] as const;
 
 /** Alto del header en px (h-16 / md:h-[72px]): el umbral para dejar el pizarrón. */

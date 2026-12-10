@@ -1,0 +1,324 @@
+"use client";
+
+/**
+ * Club LVE — planes de los egresados (Gratis, Premium, Gold).
+ * - <Planes>: las tres tarjetas para comparar (página /club y libreta).
+ * - <TuPlan>: en la libreta del egresado, lo que le queda este mes, su
+ *   suscripción y el botón para mejorar el plan (Mercado Pago, débito mensual).
+ */
+import { useEffect, useState } from "react";
+import { Check, Coffee, Crown, CreditCard, Gift, Medal, Sparkles } from "lucide-react";
+import clsx from "clsx";
+import { beneficiosDePlan, fecha, llamar, pesos, type BeneficiosClub, type Cupo, type PlanClub, type PlanId } from "./tipos";
+
+const ICONO: Record<PlanId, typeof Coffee> = { gratis: Coffee, premium: Medal, gold: Crown };
+
+/* ------------------------------------------------------------------ */
+/* Tarjetas de planes                                                  */
+/* ------------------------------------------------------------------ */
+
+export function Planes({
+  planes,
+  actual,
+  accion,
+}: {
+  planes: PlanClub[];
+  actual?: PlanId;
+  /** Qué hace el botón de cada plan (si falta, no hay botón). */
+  accion?: (p: PlanClub) => { texto: string; onClick: () => void; deshabilitado?: boolean } | null;
+}) {
+  return (
+    <ul className="grid gap-4 md:grid-cols-3">
+      {planes.map((p) => {
+        const Icono = ICONO[p.id];
+        const destacado = p.id === "premium";
+        const oro = p.id === "gold";
+        const b = accion?.(p) ?? null;
+        return (
+          <li
+            key={p.id}
+            className={clsx(
+              "relative flex flex-col rounded-3xl p-5 ring-1",
+              oro ? "bg-tinta text-tiza ring-sol/60" : destacado ? "bg-verde text-tiza ring-verde" : "bg-papel-claro text-tinta ring-tinta/10",
+            )}
+          >
+            {destacado && (
+              <span className="absolute -top-3 left-5 rounded-full bg-sol px-3 py-0.5 text-xs font-bold tracking-wide text-tinta uppercase">El más elegido</span>
+            )}
+            {actual === p.id && (
+              <span className="absolute -top-3 right-5 rounded-full bg-rojo px-3 py-0.5 text-xs font-bold tracking-wide text-white uppercase">Tu plan</span>
+            )}
+            <p className="flex items-center gap-2 font-display text-xs tracking-[0.2em] uppercase opacity-80">
+              <Icono className={clsx("size-4", oro && "text-sol")} aria-hidden="true" /> {p.id === "gratis" ? "Gratis" : p.id === "premium" ? "Premium" : "Gold"}
+            </p>
+            <h3 className={clsx("titulo-afiche mt-1 text-2xl", oro ? "text-sol" : destacado ? "text-tiza" : "text-verde")}>{p.nombre}</h3>
+            <p className="mt-1 text-sm opacity-85">{p.lema}</p>
+            <p className="mt-4">
+              <span className="titulo-afiche text-4xl">{p.precio ? pesos(p.precio) : "$0"}</span>
+              <span className="text-sm opacity-80">{p.precio ? " / mes" : " para siempre"}</span>
+            </p>
+            <ul className="mt-4 flex-1 space-y-2 text-sm">
+              {beneficiosDePlan(p).map((x) => (
+                <li key={x} className="flex items-start gap-2">
+                  <Check className={clsx("mt-0.5 size-4 shrink-0", oro ? "text-sol" : destacado ? "text-sol" : "text-verde")} aria-hidden="true" />
+                  {x}
+                </li>
+              ))}
+            </ul>
+            {b && (
+              <button
+                type="button"
+                onClick={b.onClick}
+                disabled={b.deshabilitado}
+                className={clsx("boton mt-5 w-full", oro ? "boton-rojo" : destacado ? "bg-sol text-tinta" : "boton-verde")}
+              >
+                {b.texto}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Mi plan (libreta del egresado)                                      */
+/* ------------------------------------------------------------------ */
+
+function Contador({ titulo, c, icono: Icono }: { titulo: string; c: Cupo; icono: typeof Coffee }) {
+  if (!c.incluidos) return null;
+  return (
+    <div className={clsx("rounded-2xl p-3", c.quedan ? "bg-verde/10 ring-1 ring-verde/30" : "bg-tinta/5")}>
+      <p className="flex items-center gap-1.5 text-sm font-bold text-tinta">
+        <Icono className="size-4 text-verde" aria-hidden="true" /> {titulo}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1" aria-hidden="true">
+        {Array.from({ length: c.incluidos }, (_, i) => (
+          <span key={i} className={clsx("size-3.5 rounded-full", i < c.quedan ? "bg-verde" : "bg-tinta/15")} />
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-tinta-suave">{c.quedan ? `Te ${c.quedan === 1 ? "queda" : "quedan"} ${c.quedan} de ${c.incluidos}` : "Ya lo usaste este mes"}</p>
+    </div>
+  );
+}
+
+export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () => void }) {
+  const [planes, setPlanes] = useState<PlanClub[] | null>(null);
+  const [eligiendo, setEligiendo] = useState<PlanClub | null>(null);
+  const [verPlanes, setVerPlanes] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const p = club.plan;
+  const sus = club.suscripcion;
+  const Icono = ICONO[p.id];
+
+  // Vuelta de Mercado Pago (?club=listo): se pone al día la suscripción.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("club") !== "listo") return;
+    window.history.replaceState({}, "", window.location.pathname);
+    void llamar({ accion: "club_sincronizar" })
+      .then(() => {
+        setAviso("¡Listo! Si Mercado Pago aprobó la tarjeta, tu plan se activa en unos segundos.");
+        onCambio();
+      })
+      .catch(() => setAviso("Volviste de Mercado Pago. En cuanto confirme el pago, tu plan se activa solo."));
+  }, [onCambio]);
+
+  useEffect(() => {
+    if (!verPlanes || planes) return;
+    llamar<{ planes: PlanClub[] }>({ accion: "planes" })
+      .then((r) => setPlanes(r.planes))
+      .catch((e: Error) => setError(e.message));
+  }, [verPlanes, planes]);
+
+  async function cancelar() {
+    if (!window.confirm(`¿Dar de baja tu plan ${p.nombre}? No se te cobra más y seguís con los beneficios hasta ${club.plan_hasta ? fecha(club.plan_hasta) : "fin del período pago"}.`)) return;
+    setOcupado(true);
+    setError(null);
+    try {
+      await llamar({ accion: "club_cancelar" });
+      setAviso("Listo, no se te va a cobrar más.");
+      onCambio();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const disponibleHoy: string[] = [];
+  if (club.bienvenida) disponibleHoy.push("tu café de bienvenida");
+  if (club.cafes.quedan) disponibleHoy.push(`${club.cafes.quedan} ${club.cafes.quedan === 1 ? "café" : "cafés"}`);
+  if (club.cuarto.quedan) disponibleHoy.push("tu 1/4 de café");
+  if (club.box.quedan) disponibleHoy.push("tu box dulce");
+
+  return (
+    <section className="space-y-4 rounded-3xl bg-papel-claro p-5 ring-1 ring-tinta/10" aria-labelledby="tu-plan">
+      <div className="flex items-start gap-3">
+        <span className={clsx("flex size-12 shrink-0 items-center justify-center rounded-2xl", p.id === "gold" ? "bg-tinta text-sol" : p.id === "premium" ? "bg-verde text-tiza" : "bg-sol/40 text-tinta")}>
+          <Icono className="size-6" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold tracking-wide text-tinta-suave uppercase">Tu plan</p>
+          <h2 id="tu-plan" className="titulo-afiche text-2xl text-verde">
+            {p.nombre}
+          </h2>
+          <p className="text-sm text-tinta-suave">{p.lema}</p>
+        </div>
+      </div>
+
+      {aviso && (
+        <p role="status" className="rounded-xl bg-verde/10 px-3 py-2 text-sm font-semibold text-verde">
+          {aviso}
+        </p>
+      )}
+
+      <p className="rounded-2xl bg-sol/25 px-4 py-3 text-sm text-tinta">
+        {disponibleHoy.length ? (
+          <>
+            Para usar hoy: <strong>{disponibleHoy.join(", ")}</strong>. Mostrá tu QR en la caja.
+          </>
+        ) : (
+          <>Este mes ya usaste todo lo incluido. Se renueva el 1°.</>
+        )}
+      </p>
+
+      <div className="grid grid-cols-2 gap-2">
+        {club.bienvenida && (
+          <div className="rounded-2xl bg-rojo/10 p-3 ring-1 ring-rojo/30">
+            <p className="flex items-center gap-1.5 text-sm font-bold text-tinta">
+              <Gift className="size-4 text-rojo" aria-hidden="true" /> Café de bienvenida
+            </p>
+            <p className="mt-1 text-xs text-tinta-suave">Invitación de la casa, una sola vez.</p>
+          </div>
+        )}
+        <Contador titulo={`Cafés de ${club.mes}`} c={club.cafes} icono={Coffee} />
+        <Contador titulo="1/4 de café" c={club.cuarto} icono={Coffee} />
+        <Contador titulo="Box dulce" c={club.box} icono={Gift} />
+      </div>
+
+      {(club.descuentos.length > 0 || club.extras.length > 0) && (
+        <ul className="space-y-1.5 text-sm text-tinta">
+          {club.descuentos.map((d) => (
+            <li key={d} className="flex items-center gap-2">
+              <Check className="size-4 shrink-0 text-verde" aria-hidden="true" /> {d}
+            </li>
+          ))}
+          {club.extras.map((d) => (
+            <li key={d} className="flex items-center gap-2">
+              <Sparkles className="size-4 shrink-0 text-verde" aria-hidden="true" /> {d}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {sus && sus.estado !== "cancelada" && (
+        <div className="rounded-2xl bg-white/70 px-4 py-3 text-sm ring-1 ring-tinta/10">
+          <p className="flex items-center gap-2 font-semibold text-tinta">
+            <CreditCard className="size-4 text-verde" aria-hidden="true" />
+            {sus.estado === "activa"
+              ? `Débito automático de ${pesos(sus.monto)} por mes`
+              : sus.estado === "pendiente"
+                ? "Esperando la confirmación de Mercado Pago"
+                : "Tu suscripción está pausada en Mercado Pago"}
+          </p>
+          {sus.estado === "activa" && sus.proximo_cobro && <p className="mt-0.5 text-xs text-tinta-suave">Próximo cobro: {fecha(sus.proximo_cobro)}</p>}
+          {sus.estado !== "pendiente" && (
+            <button type="button" onClick={() => void cancelar()} disabled={ocupado} className="mt-2 min-h-10 text-xs font-semibold text-tinta-suave underline">
+              Dar de baja el plan
+            </button>
+          )}
+        </div>
+      )}
+      {!sus && p.id !== "gratis" && club.plan_hasta && <p className="text-xs text-tinta-suave">Tu plan está activo hasta el {fecha(club.plan_hasta)}.</p>}
+
+      {p.id !== "gold" && club.cobro_disponible && (
+        <button type="button" onClick={() => setVerPlanes((v) => !v)} aria-expanded={verPlanes} className="boton boton-rojo w-full">
+          <Crown className="size-4" aria-hidden="true" /> {p.id === "gratis" ? "Conocé los planes con café todos los meses" : "Pasate a Gold"}
+        </button>
+      )}
+
+      {verPlanes && (
+        <div className="space-y-3 pt-2">
+          {!planes ? (
+            <p role="status" className="text-sm text-tinta-suave">
+              Cargando planes…
+            </p>
+          ) : (
+            <Planes
+              planes={planes}
+              actual={p.id}
+              accion={(x) =>
+                x.id === "gratis" || x.id === p.id || (p.id === "gold" && x.id === "premium")
+                  ? null
+                  : { texto: `Quiero ${x.nombre}`, onClick: () => setEligiendo(x) }
+              }
+            />
+          )}
+        </div>
+      )}
+
+      {eligiendo && <Suscribir plan={eligiendo} onCerrar={() => setEligiendo(null)} />}
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-rojo-oscuro">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Pide el email de Mercado Pago y manda a autorizar el débito mensual. */
+function Suscribir({ plan, onCerrar }: { plan: PlanClub; onCerrar: () => void }) {
+  const [email, setEmail] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem("lve_libreta_email") ?? ""));
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function ir(e: React.FormEvent) {
+    e.preventDefault();
+    setOcupado(true);
+    setError(null);
+    try {
+      const r = await llamar<{ url: string }>({ accion: "club_suscribir", plan: plan.id, email_mp: email.trim().toLowerCase() });
+      window.location.href = r.url;
+    } catch (err) {
+      setError((err as Error).message);
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <form onSubmit={ir} className="lve-aparece space-y-3 rounded-2xl bg-white p-4 ring-2 ring-verde">
+      <p className="text-sm text-tinta">
+        Plan <strong>{plan.nombre}</strong>: <strong>{pesos(plan.precio)} por mes</strong> con débito automático en tu tarjeta. Lo das de baja cuando quieras desde acá.
+      </p>
+      <label htmlFor="club-email-mp" className="block text-sm font-semibold text-tinta">
+        Email de tu cuenta de Mercado Pago
+      </label>
+      <input
+        id="club-email-mp"
+        type="email"
+        required
+        autoComplete="email"
+        autoCapitalize="none"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        className="h-12 w-full rounded-xl border-2 border-tinta/60 bg-white px-3 text-base"
+      />
+      <button type="submit" disabled={ocupado} aria-busy={ocupado || undefined} className="boton boton-verde w-full">
+        <CreditCard className="size-4" aria-hidden="true" /> {ocupado ? "Abriendo Mercado Pago…" : "Pagar con Mercado Pago"}
+      </button>
+      <button type="button" onClick={onCerrar} className="min-h-10 w-full text-sm font-semibold text-tinta-suave underline">
+        Ahora no
+      </button>
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-rojo-oscuro">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

@@ -203,7 +203,7 @@ export function Carnet({ datos, bloqueo }: { datos: DatosLibreta; bloqueo: strin
         <div className="relative px-5 pt-4 pb-3">
           <div className="lve-holo pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
           <div className="relative flex items-center justify-between gap-2">
-            <p className="relative font-display text-xs tracking-[0.22em] uppercase text-tiza/80">Libreta de {perfil.tipo === "abanderado" ? "Abanderado" : "Egresado"}</p>
+            <p className="relative font-display text-xs tracking-[0.22em] uppercase text-tiza/80">{perfil.tipo === "abanderado" ? "Libreta de Abanderado" : datos.club ? `Club LVE · ${datos.club.plan.nombre}` : "Libreta de Egresado"}</p>
             <p className="font-mono text-xs text-sol">N° {numero}</p>
           </div>
           <div className="relative mt-3 flex items-center gap-4">

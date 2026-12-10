@@ -12,7 +12,7 @@ import { errorLanding, ipDe, SIN_CACHE } from "../tienda/_comun";
 
 export const dynamic = "force-dynamic";
 
-const ACCIONES = new Set(["pedir_codigo", "entrar", "libreta", "qr", "aceptar", "contenido", "redes", "push_clave", "push_alta", "push_baja", "push_prueba", "salir"]);
+const ACCIONES = new Set(["pedir_codigo", "entrar", "libreta", "qr", "aceptar", "contenido", "redes", "push_clave", "push_alta", "push_baja", "push_prueba", "salir", "planes", "alta_club", "club_suscribir", "club_cancelar", "club_sincronizar"]);
 
 function deOtroSitio(req: NextRequest): boolean {
   if (req.headers.get("sec-fetch-site") === "cross-site") return true;
@@ -38,6 +38,9 @@ export async function POST(req: NextRequest) {
   const ip = ipDe(req);
   if (accion === "pedir_codigo" && !permitir(`libreta-codigo:${ip}`, 6, 15 * 60_000)) {
     return errorLanding(429, "demasiados_intentos", "Pediste muchos códigos. Esperá unos minutos.");
+  }
+  if (accion === "alta_club" && !permitir(`libreta-alta:${ip}`, 5, 60 * 60_000)) {
+    return errorLanding(429, "demasiados_intentos", "Hiciste varias altas seguidas. Probá más tarde.");
   }
   if (accion === "entrar" && !permitir(`libreta-entrar:${ip}`, 15, 15 * 60_000)) {
     return errorLanding(429, "demasiados_intentos", "Muchos intentos. Esperá unos minutos.");

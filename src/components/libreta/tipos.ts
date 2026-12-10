@@ -1,6 +1,6 @@
 /** Lo que devuelve Santa Fe para "Mi libreta" (espejo de lib/egresados/tipos.ts de la Sala de Profes). */
 
-export type TipoCanje = "carta" | "menu" | "cafe" | "producto" | "otro";
+export type TipoCanje = "carta" | "menu" | "cafe" | "producto" | "otro" | "bienvenida" | "cuarto" | "box";
 export type Sucursal = "santa-fe" | "24-de-septiembre";
 export type Disp = { disponible: boolean; motivo: string | null };
 export type Canje = { id: string; tipo: TipoCanje; detalle: string | null; sucursal: Sucursal; acompanante: boolean; created_at: string };
@@ -52,6 +52,8 @@ export type DatosLibreta = {
   tiktok?: string | null;
   verificaciones?: Record<string, VerificacionCorta>;
   publicacion_mes?: { hecha: boolean; fecha: string | null; permalink: string | null };
+  /** Solo egresados del Club. */
+  club?: BeneficiosClub | null;
 };
 
 export const NOMBRE_CANJE: Record<TipoCanje, string> = {
@@ -60,7 +62,56 @@ export const NOMBRE_CANJE: Record<TipoCanje, string> = {
   cafe: "Café",
   producto: "Producto",
   otro: "Otro",
+  bienvenida: "Café de bienvenida",
+  cuarto: "1/4 de café",
+  box: "Box dulce",
 };
+
+/* --- Club LVE (egresados con plan) --- */
+export type PlanId = "gratis" | "premium" | "gold";
+export type PlanClub = {
+  id: PlanId;
+  nombre: string;
+  lema: string;
+  precio: number;
+  cafes_mes: number;
+  cuarto_mes: number;
+  cuarto_detalle: string;
+  box_mes: number;
+  descuento_cuarto: number;
+  descuento_salon: number;
+  extras: string[];
+};
+export type Cupo = { incluidos: number; usados: number; quedan: number };
+export type BeneficiosClub = {
+  plan: PlanClub;
+  plan_hasta: string | null;
+  mes: string;
+  bienvenida: boolean;
+  cafes: Cupo;
+  cuarto: Cupo;
+  box: Cupo;
+  descuentos: string[];
+  extras: string[];
+  suscripcion: { id: string; plan: PlanId; monto: number; estado: "pendiente" | "activa" | "pausada" | "cancelada"; proximo_cobro: string | null; ultimo_cobro: string | null } | null;
+  cobro_disponible: boolean;
+};
+
+export function pesos(n: number) {
+  return `$${Math.round(n).toLocaleString("es-AR")}`;
+}
+
+/** Lista de beneficios de un plan, en el orden en que se venden. */
+export function beneficiosDePlan(p: PlanClub): string[] {
+  const b: string[] = [];
+  if (p.id === "gratis") b.push("Café de bienvenida gratis");
+  if (p.cafes_mes) b.push(`${p.cafes_mes} cafés por mes en el salón`);
+  if (p.cuarto_mes) b.push(`${p.cuarto_mes === 1 ? "1/4" : `${p.cuarto_mes} cuartos`} de café para llevar${p.cuarto_detalle ? ` (${p.cuarto_detalle.toLowerCase()})` : ""}`);
+  if (p.box_mes) b.push(`${p.box_mes === 1 ? "Box dulce" : `${p.box_mes} box dulces`} todos los meses`);
+  if (p.descuento_salon) b.push(`${p.descuento_salon}% de descuento en el salón`);
+  if (p.descuento_cuarto) b.push(`${p.descuento_cuarto}% en cuartos de café para llevar`);
+  return [...b, ...p.extras.filter((x) => !b.includes(x))];
+}
 export const SUCURSAL: Record<Sucursal, string> = { "santa-fe": "Santa Fe", "24-de-septiembre": "24 de Septiembre" };
 export const TZ = "America/Argentina/Buenos_Aires";
 

@@ -40,6 +40,9 @@ export default function Privacidad() {
               reglamento.
             </li>
             <li>
+              Club LVE: nombre, email, celular, plan, consumos y el estado de la suscripción. El cobro lo hace Mercado Pago: no guardamos datos de tarjetas.
+            </li>
+            <li>
               Instagram: cuando una cuenta menciona a @laviejaescuelatuc, Instagram nos avisa. Guardamos el usuario, el contenido de la mención (las historias, una
               copia) y los datos públicos del perfil de los abanderados (seguidores, seguidos y publicaciones).
             </li>

@@ -1,0 +1,262 @@
+"use client";
+
+/**
+ * /club — Club LVE: los tres planes y el alta gratis en un paso.
+ * Alta: nombre, email, celular y aceptar términos → le llega un código →
+ * /libreta?codigo=1 (entra, queda con sesión para siempre y ve su café de bienvenida).
+ */
+import { useEffect, useRef, useState } from "react";
+import { BellRing, Coffee, CreditCard, Gift, QrCode, Sparkles } from "lucide-react";
+import { Planes } from "./Club";
+import { llamar, pesos, type PlanClub } from "./tipos";
+
+const CLAVE_EMAIL = "lve_libreta_email";
+
+const PASOS = [
+  { icono: Gift, titulo: "Te sumás gratis", texto: "Con tu email y tu celular. En un minuto tenés tu libreta digital." },
+  { icono: QrCode, titulo: "Mostrás tu QR", texto: "En la caja de Santa Fe o de 24 de Septiembre. El primer café lo invita la casa." },
+  { icono: BellRing, titulo: "Te avisamos", texto: "Eventos, catas y productos nuevos te llegan al celular antes que a nadie." },
+];
+
+const PREGUNTAS = [
+  { p: "¿Cómo se cobra?", r: "Con débito automático en tu tarjeta a través de Mercado Pago, una vez por mes. No guardamos los datos de tu tarjeta." },
+  { p: "¿Puedo darme de baja?", r: "Sí, cuando quieras y desde tu libreta. No se te cobra más y seguís con los beneficios hasta el fin del mes pago." },
+  { p: "¿Cuándo se renuevan los cafés?", r: "El 1° de cada mes. Los que no usaste no se acumulan, así que ¡vení a buscarlos!" },
+  { p: "¿Vale en las dos sucursales?", r: "Sí: Santa Fe 746 y 24 de Septiembre y Chacabuco." },
+  { p: "¿Necesito contraseña?", r: "No. Entrás con un código que te llega al email, una sola vez. Después la libreta queda abierta en tu celular." },
+];
+
+export default function ClubPagina() {
+  const [planes, setPlanes] = useState<PlanClub[] | null>(null);
+  const [cobro, setCobro] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const alta = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    llamar<{ planes: PlanClub[]; cobro: boolean }>({ accion: "planes" })
+      .then((r) => {
+        setPlanes(r.planes);
+        setCobro(r.cobro);
+      })
+      .catch((e: Error) => setError(e.message));
+  }, []);
+
+  const irAlAlta = () => {
+    alta.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => document.getElementById("club-nombre")?.focus(), 400);
+  };
+  const desde = planes?.filter((p) => p.precio > 0).sort((a, b) => a.precio - b.precio)[0];
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-12">
+      <section className="lve-aparece grid items-center gap-6 pt-4 md:grid-cols-[1.2fr_1fr]">
+        <div>
+          <p className="a-mano text-2xl text-rojo">Club LVE</p>
+          <h1 className="titulo-afiche mt-1 text-4xl leading-tight text-verde sm:text-5xl">Tu café de todos los días, con beneficios de egresado</h1>
+          <p className="mt-3 max-w-prose text-base text-tinta">
+            Sumate gratis y te invitamos el primer café. Si sos de venir seguido, con <strong>Premium</strong> o <strong>Gold</strong> tenés café en el salón, tu
+            cuarto de café para llevar y un box dulce todos los meses{desde ? <>, desde {pesos(desde.precio)} por mes</> : null}.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button type="button" onClick={irAlAlta} className="boton boton-rojo">
+              <Gift className="size-5" aria-hidden="true" /> Quiero mi café gratis
+            </button>
+            <a href="#planes" className="boton boton-tinta">
+              Ver planes
+            </a>
+          </div>
+        </div>
+        <ul className="grid gap-3">
+          {PASOS.map((s, i) => (
+            <li key={s.titulo} className="flex items-start gap-3 rounded-2xl bg-papel-claro p-4 ring-1 ring-tinta/10">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-verde text-tiza">
+                <s.icono className="size-5" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-tinta">
+                  {i + 1}. {s.titulo}
+                </span>
+                <span className="block text-sm text-tinta-suave">{s.texto}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section id="planes" aria-labelledby="planes-titulo" className="scroll-mt-6 space-y-4">
+        <h2 id="planes-titulo" className="titulo-afiche text-3xl text-verde">
+          Elegí tu plan
+        </h2>
+        {error && (
+          <p role="alert" className="rounded-xl bg-rojo/10 px-3 py-2 text-sm font-semibold text-rojo-oscuro">
+            {error}
+          </p>
+        )}
+        {!planes && !error && (
+          <p role="status" className="text-sm text-tinta-suave">
+            Cargando planes…
+          </p>
+        )}
+        {planes && (
+          <Planes
+            planes={planes}
+            accion={(p) =>
+              p.id === "gratis"
+                ? { texto: "Sumarme gratis", onClick: irAlAlta }
+                : cobro
+                  ? { texto: `Empezar con ${p.nombre}`, onClick: irAlAlta }
+                  : { texto: "Muy pronto", onClick: () => {}, deshabilitado: true }
+            }
+          />
+        )}
+        <p className="flex items-center gap-2 text-sm text-tinta-suave">
+          <CreditCard className="size-4 shrink-0" aria-hidden="true" />
+          Los planes pagos se activan desde tu libreta, con débito mensual por Mercado Pago. Primero sumate gratis: es el mismo paso.
+        </p>
+      </section>
+
+      <section ref={alta} id="sumate" aria-labelledby="sumate-titulo" className="scroll-mt-6">
+        <Alta />
+      </section>
+
+      <section aria-labelledby="preguntas-titulo" className="space-y-3">
+        <h2 id="preguntas-titulo" className="titulo-afiche text-3xl text-verde">
+          Preguntas
+        </h2>
+        {PREGUNTAS.map((q) => (
+          <details key={q.p} className="rounded-2xl bg-papel-claro px-4 ring-1 ring-tinta/10">
+            <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-tinta">{q.p}</summary>
+            <p className="pb-4 text-sm text-tinta-suave">{q.r}</p>
+          </details>
+        ))}
+      </section>
+
+      <details id="terminos" className="scroll-mt-6 rounded-2xl bg-papel-claro px-4 ring-1 ring-tinta/10">
+        <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-tinta">Términos del Club LVE</summary>
+        <ol className="list-decimal space-y-1.5 pb-4 pl-5 text-sm text-tinta-suave">
+          <li>El Club es un programa de beneficios de La Vieja Escuela. Es personal: la libreta y el QR no se prestan ni se transfieren.</li>
+          <li>El café de bienvenida es uno por persona. Los beneficios se usan mostrando el QR en vivo en la caja.</li>
+          <li>Los cupos mensuales (cafés, cuarto de café, box dulce) se renuevan el 1° de cada mes y no se acumulan.</li>
+          <li>Los planes pagos se cobran por mes adelantado con débito automático de Mercado Pago. Se pueden dar de baja en cualquier momento desde la libreta; no hay reintegro del mes en curso.</li>
+          <li>La Vieja Escuela puede cambiar los beneficios o precios avisando con 30 días; quien no esté de acuerdo puede darse de baja.</li>
+          <li>El uso indebido (capturas, préstamo del QR, cuentas duplicadas) habilita la baja del Club.</li>
+          <li>Los datos se tratan según la política de privacidad y la Ley 25.326.</li>
+        </ol>
+      </details>
+
+      <section className="flex flex-col items-start gap-3 rounded-3xl bg-tinta p-6 text-tiza sm:flex-row sm:items-center">
+        <Sparkles className="size-8 shrink-0 text-sol" aria-hidden="true" />
+        <div className="flex-1">
+          <h2 className="titulo-afiche text-2xl text-sol">¿Creás contenido?</h2>
+          <p className="text-sm text-tiza/85">
+            Los <strong>Abanderados</strong> comen gratis a cambio de contar su experiencia en Instagram. Escribinos por mensaje directo a @laviejaescuelatuc.
+          </p>
+        </div>
+        <a href="https://www.instagram.com/laviejaescuelatuc/" target="_blank" rel="noopener noreferrer" className="boton boton-rojo shrink-0">
+          Postularme
+          <span className="sr-only"> (se abre Instagram en otra pestaña)</span>
+        </a>
+      </section>
+    </div>
+  );
+}
+
+function Alta() {
+  const [nombre, setNombre] = useState("");
+  const [email, setEmail] = useState("");
+  const [telefono, setTelefono] = useState("");
+  const [acepta, setAcepta] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setEnviando(true);
+    setError(null);
+    const limpio = email.trim().toLowerCase();
+    try {
+      await llamar({ accion: "alta_club", nombre, email: limpio, telefono, acepta });
+      try {
+        localStorage.setItem(CLAVE_EMAIL, limpio);
+      } catch {}
+      window.location.href = "/libreta?codigo=1";
+    } catch (err) {
+      setError((err as Error).message);
+      setEnviando(false);
+    }
+  }
+
+  const campo = "h-12 w-full rounded-xl border-2 border-tinta/60 bg-white px-3 text-base";
+  return (
+    <form onSubmit={enviar} className="mx-auto max-w-md space-y-3 rounded-3xl bg-papel-claro p-6 shadow-sm ring-1 ring-tinta/10">
+      <p className="flex items-center gap-2 text-sm font-semibold text-rojo">
+        <Coffee className="size-4" aria-hidden="true" /> El primer café lo invitamos nosotros
+      </p>
+      <h2 id="sumate-titulo" className="titulo-afiche text-3xl text-verde">
+        Sumate al Club
+      </h2>
+      <div>
+        <label htmlFor="club-nombre" className="mb-1 block text-sm font-semibold text-tinta">
+          Nombre y apellido
+        </label>
+        <input id="club-nombre" required autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} className={campo} />
+      </div>
+      <div>
+        <label htmlFor="club-email" className="mb-1 block text-sm font-semibold text-tinta">
+          Email
+        </label>
+        <input
+          id="club-email"
+          type="email"
+          inputMode="email"
+          required
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className={campo}
+        />
+      </div>
+      <div>
+        <label htmlFor="club-tel" className="mb-1 block text-sm font-semibold text-tinta">
+          Celular
+        </label>
+        <input
+          id="club-tel"
+          type="tel"
+          inputMode="tel"
+          required
+          autoComplete="tel"
+          placeholder="381 555 1234"
+          value={telefono}
+          onChange={(e) => setTelefono(e.target.value)}
+          className={campo}
+        />
+      </div>
+      <label className="flex items-start gap-2 text-sm text-tinta">
+        <input type="checkbox" required checked={acepta} onChange={(e) => setAcepta(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-verde" />
+        <span>
+          Acepto los{" "}
+          <a href="#terminos" className="font-semibold underline">
+            términos del Club
+          </a>{" "}
+          y la{" "}
+          <a href="/privacidad" target="_blank" className="font-semibold underline">
+            política de privacidad
+          </a>
+          . Un café de bienvenida por persona.
+        </span>
+      </label>
+      <button type="submit" disabled={enviando} aria-busy={enviando || undefined} className="boton boton-verde w-full">
+        {enviando ? "Sumándote…" : "Sumarme gratis"}
+      </button>
+      <p className="text-xs text-tinta-suave">Te mandamos un código de 6 números al email para abrir tu libreta. Sin contraseñas.</p>
+      {error && (
+        <p role="alert" className="rounded-xl bg-rojo/10 px-3 py-2 text-sm font-semibold text-rojo-oscuro">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}

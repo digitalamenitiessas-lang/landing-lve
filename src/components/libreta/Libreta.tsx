@@ -15,6 +15,8 @@ import { Carnet } from "./Carnet";
 import { Festejo } from "./Festejo";
 import { PublicacionDelMes, Redes } from "./Redes";
 import { AppYAvisos } from "./Avisos";
+import { TuPlan } from "./Club";
+import { KitCreador, TuTrato } from "./Creador";
 import {
   faltan,
   fechaHora,
@@ -108,7 +110,10 @@ export default function Libreta() {
 const CLAVE_EMAIL = "lve_libreta_email";
 
 function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null }) {
-  const [paso, setPaso] = useState<"email" | "codigo">("email");
+  // Desde /club (alta nueva) se llega con ?codigo=1: el código ya está en camino.
+  const [paso, setPaso] = useState<"email" | "codigo">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("codigo") === "1" && localStorage.getItem(CLAVE_EMAIL) ? "codigo" : "email",
+  );
   // El email no es secreto: se recuerda en este teléfono para no escribirlo cada vez.
   const [email, setEmail] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem(CLAVE_EMAIL) ?? ""));
   const [codigo, setCodigo] = useState("");
@@ -173,7 +178,7 @@ function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null
       <p className="a-mano text-2xl text-rojo">Egresados LVE</p>
       <h1 className="titulo-afiche mt-1 text-3xl text-verde">Mi libreta</h1>
       <p className="mt-2 text-sm text-tinta-suave">
-        Tu credencial de Abanderado de La Vieja Escuela. Vale en Santa Fe y en 24 de Septiembre.
+        Tu credencial de Abanderado o del Club LVE, con tu QR y tus beneficios. Vale en Santa Fe y en 24 de Septiembre.
       </p>
 
       {paso === "email" ? (
@@ -194,14 +199,17 @@ function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null
             aria-invalid={!!mensaje || undefined}
             aria-describedby={mensaje ? "libreta-error" : "libreta-email-ayuda"}
             className="h-12 w-full rounded-xl border-2 border-tinta/60 bg-white px-3 text-base"
-            placeholder="el mismo con el que te invitamos"
+            placeholder="el mismo con el que te sumaste"
           />
           <button type="submit" disabled={enviando} aria-busy={enviando || undefined} className="boton boton-verde w-full">
             <Mail className="size-4" aria-hidden="true" /> {enviando ? "Mandando…" : "Mandame el código"}
           </button>
           <p id="libreta-email-ayuda" className="text-xs text-tinta-suave">
-            Te llega un código de 6 números. No hace falta contraseña.
+            Te llega un código de 6 números. No hace falta contraseña, y después no tenés que volver a entrar.
           </p>
+          <a href="/club" className="mt-2 flex min-h-12 items-center justify-center rounded-xl bg-sol/30 px-3 text-center text-sm font-semibold text-tinta ring-1 ring-sol">
+            ¿Todavía no tenés libreta? Sumate gratis al Club y te invitamos un café
+          </a>
         </form>
       ) : (
         <form
@@ -214,7 +222,7 @@ function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null
           <p className="text-sm text-tinta" aria-live="polite">
             {reenviado ? "Te mandamos un código nuevo a " : "Si "}
             <strong>{email}</strong>
-            {reenviado ? "." : " está en el padrón, te llegó un código."} Revisá también correo no deseado.
+            {reenviado ? "." : " está registrado, te llegó un código."} Revisá también correo no deseado.
           </p>
           <label htmlFor="libreta-codigo" className="sr-only">
             Código de 6 números
@@ -313,6 +321,44 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
   const pendientes = datos.contenidos.filter((c) => ["pendiente", "rechazado", "vencido"].includes(c.estado));
   const bloqueo = bloqueada ? perfil.motivo_estado || "Tu libreta está suspendida." : vencida ? "Tu libreta venció. Escribinos para renovarla." : null;
 
+  const historial = (
+    <section className="rounded-3xl bg-papel-claro p-5 ring-1 ring-tinta/10">
+      <h2 className="titulo-afiche text-xl text-verde">Tu historial</h2>
+      {datos.historial.length === 0 ? (
+        <p className="mt-2 text-sm text-tinta-suave">Todavía no usaste tu libreta. ¡Te esperamos!</p>
+      ) : (
+        <ol className="mt-3 space-y-0 border-l-2 border-dashed border-verde/30 pl-4">
+          {datos.historial.map((c) => (
+            <li key={c.id} className="relative pb-3 text-sm">
+              <span className="absolute top-1.5 -left-[1.4rem] size-3 rounded-full bg-verde ring-4 ring-papel-claro" aria-hidden="true" />
+              <p className="font-semibold text-tinta">
+                {NOMBRE_CANJE[c.tipo]}
+                {c.detalle ? <span className="font-normal text-tinta-suave"> · {c.detalle}</span> : null}
+                {c.acompanante ? <span className="font-normal text-tinta-suave"> · con acompañante</span> : null}
+              </p>
+              <p className="text-xs text-tinta-suave">
+                {SUCURSAL[c.sucursal]} · {fechaHora(c.created_at)}
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+
+  // Egresado del Club: su plan y lo que le queda este mes. Nada de publicaciones.
+  if (perfil.tipo === "egresado") {
+    return (
+      <>
+        <Carnet datos={datos} bloqueo={bloqueo} />
+        {datos.club && !bloqueo && <TuPlan club={datos.club} onCambio={onRecargar} />}
+        <AppYAvisos />
+        {historial}
+        {salir}
+      </>
+    );
+  }
+
   return (
     <>
       <Carnet datos={datos} bloqueo={bloqueo} />
@@ -341,34 +387,17 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
         </section>
       )}
 
+      <TuTrato datos={datos} />
+
       <Publicaciones datos={datos} items={pendientes} todas={datos.contenidos} horas={datos.horas_contenido} limite={datos.vencidas_para_suspender} onCambio={onRecargar} />
+
+      <KitCreador />
 
       {datos.redes && <Redes datos={datos} onCambio={onRecargar} />}
 
       <Boletin datos={datos} />
 
-      <section className="rounded-3xl bg-papel-claro p-5 ring-1 ring-tinta/10">
-        <h2 className="titulo-afiche text-xl text-verde">Tu historial</h2>
-        {datos.historial.length === 0 ? (
-          <p className="mt-2 text-sm text-tinta-suave">Todavía no usaste tu libreta. ¡Te esperamos!</p>
-        ) : (
-          <ol className="mt-3 space-y-0 border-l-2 border-dashed border-verde/30 pl-4">
-            {datos.historial.map((c) => (
-              <li key={c.id} className="relative pb-3 text-sm">
-                <span className="absolute top-1.5 -left-[1.4rem] size-3 rounded-full bg-verde ring-4 ring-papel-claro" aria-hidden="true" />
-                <p className="font-semibold text-tinta">
-                  {NOMBRE_CANJE[c.tipo]}
-                  {c.detalle ? <span className="font-normal text-tinta-suave"> · {c.detalle}</span> : null}
-                  {c.acompanante ? <span className="font-normal text-tinta-suave"> · con acompañante</span> : null}
-                </p>
-                <p className="text-xs text-tinta-suave">
-                  {SUCURSAL[c.sucursal]} · {fechaHora(c.created_at)}
-                </p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      {historial}
 
       {datos.aceptacion && (
         <details className="rounded-3xl bg-papel-claro p-5 ring-1 ring-tinta/10">
