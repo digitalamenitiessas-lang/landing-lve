@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BellRing, Coffee, CreditCard, Gift, QrCode, Sparkles } from "lucide-react";
 import { Planes } from "./Club";
+import { Escuela } from "./Escuela";
 import { llamar, pesos, type PlanClub } from "./tipos";
 
 const CLAVE_EMAIL = "lve_libreta_email";
@@ -115,6 +116,19 @@ export default function ClubPagina() {
         </p>
       </section>
 
+      <Escuela conSesion={false} titulo="Próximos cursos y eventos" />
+
+      <section className="grid gap-3 sm:grid-cols-2" aria-label="Aprendé con LVE">
+        <a href="/club/latte" className="rounded-3xl bg-verde p-5 text-tiza">
+          <span className="titulo-afiche block text-2xl text-sol">Jugá al latte art</span>
+          <span className="mt-1 block text-sm text-tiza/85">Usá el dedo como jarra de leche y pintá tu corazón, tulipán o roseta.</span>
+        </a>
+        <a href="/club/metodos" className="rounded-3xl bg-tinta p-5 text-tiza">
+          <span className="titulo-afiche block text-2xl text-sol">Prepará nuestro café en casa</span>
+          <span className="mt-1 block text-sm text-tiza/85">Recetas para V60, Chemex, prensa francesa, Aeropress y moka.</span>
+        </a>
+      </section>
+
       <section ref={alta} id="sumate" aria-labelledby="sumate-titulo" className="scroll-mt-6">
         <Alta />
       </section>
@@ -137,11 +151,16 @@ export default function ClubPagina() {
           <li>El Club es un programa de beneficios de La Vieja Escuela. Es personal: la libreta y el QR no se prestan ni se transfieren.</li>
           <li>El café de bienvenida es uno por persona. Los beneficios se usan mostrando el QR en vivo en la caja.</li>
           <li>Los cupos mensuales (cafés, cuarto de café, box dulce) se renuevan el 1° de cada mes y no se acumulan.</li>
-          <li>Los planes pagos se cobran por mes adelantado con débito automático de Mercado Pago. Se pueden dar de baja en cualquier momento desde la libreta; no hay reintegro del mes en curso.</li>
+          <li>Los planes pagos se cobran por mes adelantado con débito automático de Mercado Pago. Se pueden dar de baja en cualquier momento desde la libreta; no hay reintegro del mes en curso, salvo arrepentimiento dentro de los 10 días de contratar (se devuelve todo).</li>
           <li>La Vieja Escuela puede cambiar los beneficios o precios avisando con 30 días; quien no esté de acuerdo puede darse de baja.</li>
           <li>El uso indebido (capturas, préstamo del QR, cuentas duplicadas) habilita la baja del Club.</li>
           <li>Los datos se tratan según la política de privacidad y la Ley 25.326.</li>
         </ol>
+        <p className="pb-4 text-sm">
+          <a href="/club/politica" className="font-semibold text-verde underline">
+            Política completa de contratación y baja (botón de baja y de arrepentimiento)
+          </a>
+        </p>
       </details>
 
       <section className="flex flex-col items-start gap-3 rounded-3xl bg-tinta p-6 text-tiza sm:flex-row sm:items-center">
@@ -166,6 +185,7 @@ function Alta() {
   const [email, setEmail] = useState("");
   const [telefono, setTelefono] = useState("");
   const [acepta, setAcepta] = useState(false);
+  const [cumple, setCumple] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -175,7 +195,7 @@ function Alta() {
     setError(null);
     const limpio = email.trim().toLowerCase();
     try {
-      await llamar({ accion: "alta_club", nombre, email: limpio, telefono, acepta });
+      await llamar({ accion: "alta_club", nombre, email: limpio, telefono, acepta, cumple });
       try {
         localStorage.setItem(CLAVE_EMAIL, limpio);
       } catch {}
@@ -233,6 +253,12 @@ function Alta() {
           onChange={(e) => setTelefono(e.target.value)}
           className={campo}
         />
+      </div>
+      <div>
+        <label htmlFor="club-cumple-alta" className="mb-1 block text-sm font-semibold text-tinta">
+          Tu cumpleaños <span className="font-normal text-tinta-suave">(opcional, hay regalo)</span>
+        </label>
+        <input id="club-cumple-alta" type="date" autoComplete="bday" value={cumple} onChange={(e) => setCumple(e.target.value)} className={campo} />
       </div>
       <label className="flex items-start gap-2 text-sm text-tinta">
         <input type="checkbox" required checked={acepta} onChange={(e) => setAcepta(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-verde" />

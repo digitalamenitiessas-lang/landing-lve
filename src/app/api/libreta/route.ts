@@ -12,7 +12,7 @@ import { errorLanding, ipDe, SIN_CACHE } from "../tienda/_comun";
 
 export const dynamic = "force-dynamic";
 
-const ACCIONES = new Set(["pedir_codigo", "entrar", "libreta", "qr", "aceptar", "contenido", "redes", "push_clave", "push_alta", "push_baja", "push_prueba", "salir", "planes", "alta_club", "club_suscribir", "club_cancelar", "club_sincronizar"]);
+const ACCIONES = new Set(["pedir_codigo", "entrar", "libreta", "qr", "aceptar", "contenido", "redes", "push_clave", "push_alta", "push_baja", "push_prueba", "salir", "planes", "alta_club", "club_suscribir", "club_cancelar", "club_sincronizar", "club_cumple", "eventos", "inscribir"]);
 
 function deOtroSitio(req: NextRequest): boolean {
   if (req.headers.get("sec-fetch-site") === "cross-site") return true;

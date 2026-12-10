@@ -85,6 +85,11 @@ export default function Footer() {
       <div className="border-t border-tiza/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-5 text-sm text-tiza/70 sm:flex-row sm:justify-between sm:px-6">
           <p>Neobodegón norteño · San Miguel de Tucumán</p>
+          <p className="flex flex-wrap gap-x-4">
+            <a href="/club/politica" className="underline underline-offset-4">Botón de baja</a>
+            <a href="/club/politica" className="underline underline-offset-4">Botón de arrepentimiento</a>
+            <a href="/privacidad" className="underline underline-offset-4">Privacidad</a>
+          </p>
           <p>© {anio} La Vieja Escuela</p>
         </div>
       </div>

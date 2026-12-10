@@ -17,6 +17,7 @@ import { PublicacionDelMes, Redes } from "./Redes";
 import { AppYAvisos } from "./Avisos";
 import { TuPlan } from "./Club";
 import { KitCreador, TuTrato } from "./Creador";
+import { Escuela } from "./Escuela";
 import {
   faltan,
   fechaHora,
@@ -353,6 +354,8 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
         <Carnet datos={datos} bloqueo={bloqueo} />
         {datos.club && !bloqueo && <TuPlan club={datos.club} onCambio={onRecargar} />}
         <AppYAvisos />
+        <Escuela conSesion />
+        <Aprender />
         {historial}
         {salir}
       </>
@@ -392,6 +395,8 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
       <Publicaciones datos={datos} items={pendientes} todas={datos.contenidos} horas={datos.horas_contenido} limite={datos.vencidas_para_suspender} onCambio={onRecargar} />
 
       <KitCreador />
+      <Escuela conSesion />
+      <Aprender />
 
       {datos.redes && <Redes datos={datos} onCambio={onRecargar} />}
 
@@ -417,6 +422,22 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
 
       {salir}
     </>
+  );
+}
+
+/** Accesos al juego de latte art y a los tutoriales de métodos. */
+function Aprender() {
+  return (
+    <section className="no-imprimir grid grid-cols-2 gap-3" aria-label="Aprendé con LVE">
+      <a href="/club/latte" className="rounded-3xl bg-verde p-4 text-tiza ring-1 ring-verde">
+        <span className="titulo-afiche block text-lg text-sol">Jugá al latte art</span>
+        <span className="mt-1 block text-xs text-tiza/85">Dibujá con el dedo sobre la taza y sumá puntos.</span>
+      </a>
+      <a href="/club/metodos" className="rounded-3xl bg-tinta p-4 text-tiza">
+        <span className="titulo-afiche block text-lg text-sol">Prepará nuestro café</span>
+        <span className="mt-1 block text-xs text-tiza/85">V60, Chemex, prensa francesa y más, con temporizador.</span>
+      </a>
+    </section>
   );
 }
 

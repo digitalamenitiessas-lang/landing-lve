@@ -7,7 +7,7 @@
  *   suscripción y el botón para mejorar el plan (Mercado Pago, débito mensual).
  */
 import { useEffect, useState } from "react";
-import { Check, Coffee, Crown, CreditCard, Gift, Medal, Sparkles } from "lucide-react";
+import { Cake, Check, Coffee, Crown, CreditCard, Gift, Medal, Sparkles } from "lucide-react";
 import clsx from "clsx";
 import { beneficiosDePlan, fecha, llamar, pesos, type BeneficiosClub, type Cupo, type PlanClub, type PlanId } from "./tipos";
 
@@ -135,12 +135,17 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
   }, [verPlanes, planes]);
 
   async function cancelar() {
-    if (!window.confirm(`¿Dar de baja tu plan ${p.nombre}? No se te cobra más y seguís con los beneficios hasta ${club.plan_hasta ? fecha(club.plan_hasta) : "fin del período pago"}.`)) return;
+    if (!window.confirm(`¿Dar de baja tu plan ${p.nombre}? No se te cobra más y seguís con los beneficios hasta ${club.plan_hasta ? fecha(club.plan_hasta) : "fin del período pago"}. Si contrataste hace menos de 10 días, te devolvemos todo lo cobrado.`)) return;
+    const motivo = window.prompt("¿Nos contás por qué? (opcional, nos ayuda a mejorar)") ?? "";
     setOcupado(true);
     setError(null);
     try {
-      await llamar({ accion: "club_cancelar" });
-      setAviso("Listo, no se te va a cobrar más.");
+      const r = await llamar<{ numero: string; arrepentimiento: boolean }>({ accion: "club_cancelar", motivo });
+      setAviso(
+        r.arrepentimiento
+          ? `Listo. Como fue dentro de los 10 días, te devolvemos todo lo cobrado. Gestión ${r.numero} (te llegó por mail).`
+          : `Listo, no se te va a cobrar más. Gestión ${r.numero} (te llegó por mail).`,
+      );
       onCambio();
     } catch (e) {
       setError((e as Error).message);
@@ -198,7 +203,21 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
         <Contador titulo={`Cafés de ${club.mes}`} c={club.cafes} icono={Coffee} />
         <Contador titulo="1/4 de café" c={club.cuarto} icono={Coffee} />
         <Contador titulo="Box dulce" c={club.box} icono={Gift} />
+        {club.regalo && !club.regalo.entregado && (
+          <div className={clsx("rounded-2xl p-3", club.regalo.disponible ? "bg-sol/40 ring-2 ring-sol" : "bg-tinta/5")}>
+            <p className="flex items-center gap-1.5 text-sm font-bold text-tinta">
+              <Gift className="size-4 text-rojo" aria-hidden="true" /> {club.regalo.texto}
+            </p>
+            <p className="mt-1 text-xs text-tinta-suave">
+              {club.regalo.disponible
+                ? "¡Ya es tuya! Retirala mostrando tu QR."
+                : `De regalo desde tu ${club.regalo.desde_cobro}° mes. Vas ${club.regalo.cobros} de ${club.regalo.desde_cobro}.`}
+            </p>
+          </div>
+        )}
       </div>
+
+      {club.cumple && <Cumple c={club.cumple} onCambio={onCambio} />}
 
       {(club.descuentos.length > 0 || club.extras.length > 0) && (
         <ul className="space-y-1.5 text-sm text-tinta">
@@ -316,6 +335,58 @@ function Suscribir({ plan, onCerrar }: { plan: PlanClub; onCerrar: () => void })
       </button>
       {error && (
         <p role="alert" className="text-sm font-semibold text-rojo-oscuro">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Cumpleaños: cargar la fecha (una vez) y ver el regalo. */
+function Cumple({ c, onCambio }: { c: NonNullable<BeneficiosClub["cumple"]>; onCambio: () => void }) {
+  const [valor, setValor] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (c.disponible) {
+    return (
+      <p className="flex items-center gap-2 rounded-2xl bg-rojo px-4 py-3 text-sm font-semibold text-white">
+        <Cake className="size-5 shrink-0" aria-hidden="true" /> ¡Feliz cumple! Te espera tu {c.regalo.toLowerCase()}. Mostrá tu QR en la caja.
+      </p>
+    );
+  }
+  if (c.fecha) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-tinta-suave">
+        <Cake className="size-4 shrink-0 text-rojo" aria-hidden="true" /> Tu cumple: {c.fecha}. {c.regalo ? `Te regalamos: ${c.regalo.toLowerCase()}.` : ""}
+      </p>
+    );
+  }
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    setOcupado(true);
+    setError(null);
+    try {
+      await llamar({ accion: "club_cumple", cumple: valor });
+      onCambio();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return (
+    <form onSubmit={guardar} className="space-y-2 rounded-2xl bg-white/70 p-3 ring-1 ring-tinta/10">
+      <label htmlFor="club-cumple" className="flex items-center gap-1.5 text-sm font-semibold text-tinta">
+        <Cake className="size-4 text-rojo" aria-hidden="true" /> ¿Cuándo es tu cumple? {c.regalo ? `Te regalamos: ${c.regalo.toLowerCase()}.` : ""}
+      </label>
+      <div className="flex gap-2">
+        <input id="club-cumple" type="date" required value={valor} onChange={(e) => setValor(e.target.value)} className="h-11 flex-1 rounded-xl border-2 border-tinta/40 bg-white px-3" />
+        <button type="submit" disabled={ocupado} className="boton boton-verde px-4">
+          Guardar
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="text-xs font-semibold text-rojo-oscuro">
           {error}
         </p>
       )}

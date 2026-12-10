@@ -1,6 +1,6 @@
 /** Lo que devuelve Santa Fe para "Mi libreta" (espejo de lib/egresados/tipos.ts de la Sala de Profes). */
 
-export type TipoCanje = "carta" | "menu" | "cafe" | "producto" | "otro" | "bienvenida" | "cuarto" | "box";
+export type TipoCanje = "carta" | "menu" | "cafe" | "producto" | "otro" | "bienvenida" | "cuarto" | "box" | "cumple" | "regalo";
 export type Sucursal = "santa-fe" | "24-de-septiembre";
 export type Disp = { disponible: boolean; motivo: string | null };
 export type Canje = { id: string; tipo: TipoCanje; detalle: string | null; sucursal: Sucursal; acompanante: boolean; created_at: string };
@@ -65,6 +65,8 @@ export const NOMBRE_CANJE: Record<TipoCanje, string> = {
   bienvenida: "Café de bienvenida",
   cuarto: "1/4 de café",
   box: "Box dulce",
+  cumple: "Regalo de cumpleaños",
+  regalo: "Regalo del plan",
 };
 
 /* --- Club LVE (egresados con plan) --- */
@@ -81,6 +83,22 @@ export type PlanClub = {
   descuento_cuarto: number;
   descuento_salon: number;
   extras: string[];
+  cumple?: string;
+  regalo?: string;
+  regalo_mes?: number;
+};
+export type EventoClub = {
+  id: string;
+  tipo: "curso" | "cata" | "evento";
+  titulo: string;
+  descripcion: string;
+  fecha: string;
+  duracion_min: number;
+  sucursal: Sucursal;
+  cupo: number;
+  inscriptos: number;
+  precio: number;
+  inscripto: boolean;
 };
 export type Cupo = { incluidos: number; usados: number; quedan: number };
 export type BeneficiosClub = {
@@ -95,6 +113,8 @@ export type BeneficiosClub = {
   extras: string[];
   suscripcion: { id: string; plan: PlanId; monto: number; estado: "pendiente" | "activa" | "pausada" | "cancelada"; proximo_cobro: string | null; ultimo_cobro: string | null } | null;
   cobro_disponible: boolean;
+  cumple?: { regalo: string; fecha: string | null; disponible: boolean; usado: boolean };
+  regalo?: { texto: string; desde_cobro: number; cobros: number; disponible: boolean; entregado: boolean } | null;
 };
 
 export function pesos(n: number) {
@@ -110,6 +130,8 @@ export function beneficiosDePlan(p: PlanClub): string[] {
   if (p.box_mes) b.push(`${p.box_mes === 1 ? "Box dulce" : `${p.box_mes} box dulces`} todos los meses`);
   if (p.descuento_salon) b.push(`${p.descuento_salon}% de descuento en el salón`);
   if (p.descuento_cuarto) b.push(`${p.descuento_cuarto}% en cuartos de café para llevar`);
+  if (p.regalo && p.regalo_mes) b.push(`${p.regalo} de regalo desde el ${p.regalo_mes}° mes`);
+  if (p.cumple) b.push(`${p.cumple} 🎂`);
   return [...b, ...p.extras.filter((x) => !b.includes(x))];
 }
 export const SUCURSAL: Record<Sucursal, string> = { "santa-fe": "Santa Fe", "24-de-septiembre": "24 de Septiembre" };
