@@ -73,6 +73,12 @@ export default function Footer() {
           <p className="mt-2 text-sm text-tiza/70">
             Ahí están la carta, las novedades y las historias del día.
           </p>
+          <a
+            href="/libreta"
+            className="mt-3 inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"
+          >
+            ¿Sos Abanderado? Entrá a tu libreta
+          </a>
         </div>
       </div>
 
