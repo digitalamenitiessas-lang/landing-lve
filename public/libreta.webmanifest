@@ -3,7 +3,7 @@
   "short_name": "Mi libreta",
   "description": "Credencial de Abanderado de La Vieja Escuela",
   "id": "/libreta",
-  "start_url": "/libreta",
+  "start_url": "/libreta?app=1",
   "scope": "/libreta",
   "display": "standalone",
   "orientation": "portrait",

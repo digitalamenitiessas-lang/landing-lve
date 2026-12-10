@@ -7,7 +7,8 @@
 import "server-only";
 
 export const COOKIE_LIBRETA = "lve_libreta";
-export const VIDA_COOKIE_S = 90 * 24 * 60 * 60;
+/** 400 días: el máximo que aceptan los navegadores. Se renueva en cada visita, así no se sale nunca. */
+export const VIDA_COOKIE_S = 400 * 24 * 60 * 60;
 
 export type RespuestaCentral = { status: number; json: Record<string, unknown> };
 

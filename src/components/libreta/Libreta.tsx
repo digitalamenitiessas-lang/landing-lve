@@ -8,12 +8,13 @@
  * Todo pasa por /api/libreta (el servidor de la landing habla con Santa Fe).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, BadgeCheck, CheckCircle2, Clock, Copy, Download, FileSignature, LogOut, Mail, Share2, UserPlus, XCircle } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CheckCircle2, Clock, Copy, FileSignature, LogOut, Mail, Share2, UserPlus, XCircle } from "lucide-react";
 import clsx from "clsx";
 import { Boletin } from "./Boletin";
 import { Carnet } from "./Carnet";
 import { Festejo } from "./Festejo";
 import { PublicacionDelMes, Redes } from "./Redes";
+import { AppYAvisos } from "./Avisos";
 import {
   faltan,
   fechaHora,
@@ -275,56 +276,17 @@ function Ingreso({ onListo, aviso }: { onListo: () => void; aviso: string | null
 /* Con sesión                                                          */
 /* ------------------------------------------------------------------ */
 
-type EventoInstalar = Event & { prompt: () => Promise<void> };
-
-/** Botón "Instalar la libreta" (Android/Chrome) o la explicación para iPhone. */
-function Instalar() {
-  const [evento, setEvento] = useState<EventoInstalar | null>(null);
-  const [ios, setIos] = useState(false);
-  const [instalada, setInstalada] = useState(true);
-
-  useEffect(() => {
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    const t = setTimeout(() => {
-      setInstalada(standalone);
-      setIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
-    }, 0);
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setEvento(e as EventoInstalar);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-    };
-  }, []);
-
-  if (instalada || (!evento && !ios)) return null;
-  return (
-    <div className="no-imprimir flex items-center gap-3 rounded-2xl bg-tinta px-4 py-3 text-tiza">
-      <Download className="size-5 shrink-0 text-sol" aria-hidden="true" />
-      {evento ? (
-        <>
-          <p className="flex-1 text-sm">Tené la libreta a un toque, como una app.</p>
-          <button type="button" onClick={() => void evento.prompt()} className="boton boton-rojo min-h-10 px-4 py-2 text-sm">
-            Instalar
-          </button>
-        </>
-      ) : (
-        <p className="flex-1 text-sm">
-          Para tenerla como app: tocá <strong>Compartir</strong> y después <strong>Agregar a inicio</strong>.
-        </p>
-      )}
-    </div>
-  );
-}
-
 function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecargar: () => void; onSalir: () => void }) {
   const { perfil } = datos;
   const salir = (
-    <button type="button" onClick={onSalir} className="no-imprimir mx-auto flex min-h-11 items-center gap-1.5 text-sm font-semibold text-tinta-suave">
+    <button
+      type="button"
+      onClick={() => {
+        // Salir es raro (la sesión queda abierta para siempre): se confirma para que no pase por error.
+        if (window.confirm("¿Salir de tu libreta? Para volver a entrar vas a necesitar un código por email.")) onSalir();
+      }}
+      className="no-imprimir mx-auto flex min-h-11 items-center gap-1.5 text-sm font-semibold text-tinta-suave"
+    >
       <LogOut className="size-4" aria-hidden="true" /> Salir de la libreta
     </button>
   );
@@ -354,7 +316,7 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
   return (
     <>
       <Carnet datos={datos} bloqueo={bloqueo} />
-      <Instalar />
+      <AppYAvisos />
 
       {pendientes.some((c) => c.estado === "pendiente") && (
         <a href="#publicaciones" className="no-imprimir flex items-center gap-2 rounded-2xl bg-sol/30 px-4 py-3 text-sm font-semibold text-tinta ring-1 ring-sol">

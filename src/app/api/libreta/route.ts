@@ -12,7 +12,7 @@ import { errorLanding, ipDe, SIN_CACHE } from "../tienda/_comun";
 
 export const dynamic = "force-dynamic";
 
-const ACCIONES = new Set(["pedir_codigo", "entrar", "libreta", "qr", "aceptar", "contenido", "redes", "salir"]);
+const ACCIONES = new Set(["pedir_codigo", "entrar", "libreta", "qr", "aceptar", "contenido", "redes", "push_clave", "push_alta", "push_baja", "push_prueba", "salir"]);
 
 function deOtroSitio(req: NextRequest): boolean {
   if (req.headers.get("sec-fetch-site") === "cross-site") return true;
@@ -62,6 +62,15 @@ export async function POST(req: NextRequest) {
   }
   if (accion === "salir" || (r.status === 401 && r.json.codigo === "sin_sesion")) {
     jar.delete(COOKIE_LIBRETA);
+  } else if (accion === "libreta" && token && r.status === 200) {
+    // Renueva la cookie en cada visita: mientras la abra alguna vez al año, no tiene que volver a entrar.
+    jar.set(COOKIE_LIBRETA, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: VIDA_COOKIE_S,
+    });
   }
   if (accion === "qr" && r.status === 200) {
     const qr = r.json.qr as { payload: string; codigo: string; vence_en: number; bloqueo: string | null };
