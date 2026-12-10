@@ -94,7 +94,8 @@ function puntaje(dibujo: HTMLCanvasElement, m: Molde): number {
   if (!dentro) return 0;
   const cobertura = cubierto / dentro; // cuánto del molde se pintó
   const prolijo = 1 - Math.min(1, fuera / Math.max(1, area - dentro) * 3); // cuánto se ensució afuera
-  return Math.round(Math.max(0, Math.min(100, (cobertura * 0.65 + prolijo * 0.35) * 100)));
+  // lo prolijo solo suma si además se cubrió el molde (una taza vacía no puntúa)
+  return Math.round(Math.max(0, Math.min(100, cobertura * (0.65 + 0.35 * prolijo) * 100 * 1.15)));
 }
 
 function mensaje(p: number) {
