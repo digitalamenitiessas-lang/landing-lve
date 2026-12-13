@@ -88,6 +88,7 @@ export type PlanClub = {
   descuento_salon: number;
   descuento_llevar?: boolean;
   descuento_efectivo?: boolean;
+  descuento_cuarto_efectivo?: boolean;
   extras: string[];
   cumple?: string;
   regalo?: string;
@@ -141,7 +142,7 @@ export function beneficiosDePlan(p: PlanClub): string[] {
   if (p.cuarto_mes) b.push(`${p.cuarto_mes === 1 ? "1/4" : `${p.cuarto_mes} cuartos`} de café para llevar${p.cuarto_detalle ? ` (${p.cuarto_detalle.toLowerCase()})` : ""}`);
   if (p.box_mes) b.push(`${p.box_mes === 1 ? "Box dulce" : `${p.box_mes} box dulces`} todos los meses`);
   if (p.descuento_salon) b.push(`${p.descuento_salon}% de descuento en el salón${p.descuento_llevar ? " y para llevar" : ""}${p.descuento_efectivo ? ", pagando en efectivo" : ""}`);
-  if (p.descuento_cuarto) b.push(`${p.descuento_cuarto}% en cuartos de café para llevar`);
+  if (p.descuento_cuarto) b.push(`${p.descuento_cuarto}% en cuartos de café para llevar${p.descuento_cuarto_efectivo ? ", pagando en efectivo" : ""}`);
   if (p.regalo && p.regalo_mes) b.push(p.regalo_mes === 1 ? `${p.regalo} de regalo el primer mes` : `${p.regalo} de regalo desde el ${p.regalo_mes}° mes`);
   if (p.cumple) b.push(`${p.cumple} 🎂`);
   return [...b, ...p.extras.filter((x) => !b.includes(x))];
