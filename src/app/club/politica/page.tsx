@@ -71,7 +71,7 @@ export default function Politica() {
 
         <S t="3. Cómo se contrata">
           <ol className="list-decimal space-y-1 pl-5">
-            <li>Te sumás gratis al Club con tu nombre y email, y aceptás estos términos.</li>
+            <li>Te sumás gratis al Club con tu nombre, email, celular y DNI, y aceptás estos términos. La cuenta queda asociada a tu DNI: una cuenta por persona.</li>
             <li>Desde tu libreta elegís el plan pago. Te llevamos a Mercado Pago, donde cargás la tarjeta y autorizás el débito mensual.</li>
             <li>Cuando Mercado Pago confirma el primer cobro, el plan se activa y te llega un aviso. Ese día es tu fecha de contratación.</li>
           </ol>
@@ -123,7 +123,7 @@ export default function Politica() {
 
         <S t="9. Uso del Club">
           <ul className="list-disc space-y-1 pl-5">
-            <li>El plan es personal: los beneficios se usan mostrando tu QR y no se transfieren.</li>
+            <li>El plan es personal y está asociado a tu DNI: los beneficios se usan mostrando tu QR y no se transfieren.</li>
             <li>El café de bienvenida es uno por persona.</li>
             <li>
               El uso indebido (cuentas duplicadas, prestar el QR, reventa) puede llevar a la baja del Club. Si eso pasa con un plan pago, se deja de cobrar

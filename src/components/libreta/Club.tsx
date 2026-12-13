@@ -211,7 +211,7 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
             }
           />
         ))}
-      {eligiendo && <Suscribir plan={eligiendo} onCerrar={() => setEligiendo(null)} />}
+      {eligiendo && <Suscribir plan={eligiendo} pideDni={!club.dni_cargado} onCerrar={() => setEligiendo(null)} />}
     </div>
   ) : null;
 
@@ -331,7 +331,9 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
 }
 
 /** Pide el email de Mercado Pago y manda a autorizar el débito mensual. */
-function Suscribir({ plan, onCerrar }: { plan: PlanClub; onCerrar: () => void }) {
+function Suscribir({ plan, pideDni, onCerrar }: { plan: PlanClub; pideDni: boolean; onCerrar: () => void }) {
+  const [dni, setDni] = useState("");
+  const [dniListo, setDniListo] = useState(!pideDni);
   const [email, setEmail] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem("lve_libreta_email") ?? ""));
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -345,6 +347,10 @@ function Suscribir({ plan, onCerrar }: { plan: PlanClub; onCerrar: () => void })
     setOcupado(true);
     setError(null);
     try {
+      if (!dniListo) {
+        await llamar({ accion: "club_dni", dni });
+        setDniListo(true);
+      }
       const r = await llamar<{ url: string }>({ accion: "club_suscribir", plan: plan.id, email_mp: email.trim().toLowerCase() });
       window.location.href = r.url;
     } catch (err) {
@@ -358,6 +364,26 @@ function Suscribir({ plan, onCerrar }: { plan: PlanClub; onCerrar: () => void })
       <p className="text-sm text-tinta">
         Plan <strong>{plan.nombre}</strong>: <strong>{pesos(plan.precio)} por mes</strong> con débito automático en tu tarjeta. Lo das de baja cuando quieras desde acá.
       </p>
+      {!dniListo && (
+        <div className="space-y-1">
+          <label htmlFor="club-dni-pago" className="block text-sm font-semibold text-tinta">
+            Tu DNI
+          </label>
+          <input
+            id="club-dni-pago"
+            type="text"
+            inputMode="numeric"
+            required
+            pattern="[0-9. ]{7,10}"
+            title="Solo números, 7 u 8 dígitos"
+            placeholder="30123456"
+            value={dni}
+            onChange={(e) => setDni(e.target.value)}
+            className="h-12 w-full rounded-xl border-2 border-tinta/60 bg-white px-3 text-base"
+          />
+          <p className="text-xs text-tinta-suave">Tu plan queda a tu nombre. Se carga una sola vez.</p>
+        </div>
+      )}
       <label htmlFor="club-email-mp" className="block text-sm font-semibold text-tinta">
         Email de tu cuenta de Mercado Pago
       </label>

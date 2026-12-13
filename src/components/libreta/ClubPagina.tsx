@@ -196,6 +196,7 @@ function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void 
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [telefono, setTelefono] = useState("");
+  const [dni, setDni] = useState("");
   const [acepta, setAcepta] = useState(false);
   const [cumple, setCumple] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -207,7 +208,7 @@ function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void 
     setError(null);
     const limpio = email.trim().toLowerCase();
     try {
-      await llamar({ accion: "alta_club", nombre, email: limpio, telefono, acepta, cumple });
+      await llamar({ accion: "alta_club", nombre, email: limpio, telefono, dni, acepta, cumple });
       try {
         localStorage.setItem(CLAVE_EMAIL, limpio);
         if (plan) localStorage.setItem(CLAVE_PLAN, plan.id);
@@ -291,6 +292,27 @@ function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void 
           onChange={(e) => setTelefono(e.target.value)}
           className={campo}
         />
+      </div>
+      <div>
+        <label htmlFor="club-dni" className="mb-1 block text-sm font-semibold text-tinta">
+          DNI
+        </label>
+        <input
+          id="club-dni"
+          type="text"
+          inputMode="numeric"
+          required
+          pattern="[0-9. ]{7,10}"
+          title="Solo números, 7 u 8 dígitos"
+          placeholder="30123456"
+          aria-describedby="club-dni-ayuda"
+          value={dni}
+          onChange={(e) => setDni(e.target.value)}
+          className={campo}
+        />
+        <p id="club-dni-ayuda" className="mt-1 text-xs text-tinta-suave">
+          Una cuenta por persona. Lo pedimos para identificarte en la caja.
+        </p>
       </div>
       <div>
         <label htmlFor="club-cumple-alta" className="mb-1 block text-sm font-semibold text-tinta">

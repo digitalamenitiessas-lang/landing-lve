@@ -113,6 +113,7 @@ export type BeneficiosClub = {
   extras: string[];
   suscripcion: { id: string; plan: PlanId; monto: number; estado: "pendiente" | "activa" | "pausada" | "cancelada"; proximo_cobro: string | null; ultimo_cobro: string | null; cobro_fallido?: boolean } | null;
   cobro_disponible: boolean;
+  dni_cargado?: boolean;
   cumple?: { regalo: string; fecha: string | null; disponible: boolean; usado: boolean };
   regalo?: { texto: string; desde_cobro: number; cobros: number; disponible: boolean; entregado: boolean } | null;
 };
