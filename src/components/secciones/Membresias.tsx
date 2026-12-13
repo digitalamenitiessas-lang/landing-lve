@@ -1,6 +1,6 @@
 import { ArrowRight, Coffee } from "lucide-react";
 
-/** Club LVE: invita a sumarse gratis (café de bienvenida) y lleva a los planes. */
+/** Club LVE: invita a sumarse gratis (un café por mes) y lleva a los planes. */
 export default function Membresias() {
   return (
     <section aria-labelledby="membresias-titulo" className="papel border-y-2 border-tinta/10">
@@ -8,9 +8,9 @@ export default function Membresias() {
         <div>
           <h2 id="membresias-titulo" className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="titulo-afiche text-3xl text-verde">Club LVE</span>
-            <span className="a-mano text-2xl text-tinta-suave">sumate gratis y el primer café va por nuestra cuenta</span>
+            <span className="a-mano text-2xl text-tinta-suave">sumate gratis y tenés un café por mes</span>
           </h2>
-          <p className="mt-1 text-sm text-tinta-suave">Con Premium y Gold: café, cuarto para llevar y box dulce todos los meses.</p>
+          <p className="mt-1 text-sm text-tinta-suave">Con los planes pagos: un café gratis todos los días, descuentos y eventos.</p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
           <a href="/club" className="boton boton-rojo">

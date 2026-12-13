@@ -61,7 +61,7 @@ export default function ClubPagina() {
           <p className="a-mano text-2xl text-rojo">Club LVE</p>
           <h1 className="titulo-afiche mt-1 text-4xl leading-tight text-verde sm:text-5xl">Tu café de todos los días, con beneficios de egresado</h1>
           <p className="mt-3 max-w-prose text-base text-tinta">
-            Con <strong>Premium</strong> o <strong>Gold</strong> tenés café en el salón, tu cuarto de café para llevar y un box dulce todos los meses
+            Con un plan pago tenés <strong>un café gratis todos los días</strong>, descuentos especiales, invitación a los eventos y prioridad para probar lo nuevo
             {desde ? <>, desde {pesos(desde.precio)} por mes</> : null}. Se paga solo, con débito automático de Mercado Pago, y lo das de baja cuando quieras.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
@@ -161,8 +161,9 @@ export default function ClubPagina() {
         <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-tinta">Términos del Club LVE</summary>
         <ol className="list-decimal space-y-1.5 pb-4 pl-5 text-sm text-tinta-suave">
           <li>El Club es un programa de beneficios de La Vieja Escuela. Es personal: la libreta y el QR no se prestan ni se transfieren.</li>
-          <li>El café de bienvenida es uno por persona. Los beneficios se usan mostrando el QR en vivo en la caja.</li>
-          <li>Los cupos mensuales (cafés, cuarto de café, box dulce) se renuevan el 1° de cada mes y no se acumulan.</li>
+          <li>Los beneficios se usan mostrando el QR en vivo en la caja. El café gratis es uno por persona, para tomar en el salón (no para llevar ni por delivery), y no se acumula de un día para el otro. Vale por los cafés clásicos que indica cada plan, en su tamaño y receta estándar; otras bebidas, los agregados y las leches especiales se pagan aparte.</li>
+          <li>Los lugares de socios fundadores son limitados. Cuando se completan, el plan deja de ofrecerse hasta que se abran nuevos lugares.</li>
+          <li>El café por día se renueva cada mañana. Los cupos mensuales (café del mes, cuarto de café) se renuevan el 1° de cada mes y no se acumulan.</li>
           <li>Los planes pagos se cobran por mes adelantado con débito automático de Mercado Pago. Se pueden dar de baja en cualquier momento desde la libreta; no hay reintegro del mes en curso, salvo arrepentimiento dentro de los 10 días de contratar (se devuelve todo).</li>
           <li>La Vieja Escuela puede cambiar los beneficios o precios avisando con 30 días; quien no esté de acuerdo puede darse de baja.</li>
           <li>El uso indebido (capturas, préstamo del QR, cuentas duplicadas) habilita la baja del Club.</li>
@@ -331,7 +332,7 @@ function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void 
           <a href="/privacidad" target="_blank" className="font-semibold underline">
             política de privacidad
           </a>
-          . Un café de bienvenida por persona.
+          . Una cuenta por persona.
         </span>
       </label>
       <button type="submit" disabled={enviando} aria-busy={enviando || undefined} className="boton boton-verde w-full">
@@ -339,7 +340,7 @@ function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void 
       </button>
       <p className="text-xs text-tinta-suave">
         Te mandamos un código de 6 números al email para abrir tu libreta. Sin contraseñas.
-        {plan ? " Al entrar se abre el pago de Mercado Pago. Incluye el café de bienvenida." : ""}
+        {plan ? " Al entrar se abre el pago de Mercado Pago." : ""}
       </p>
       {plan && (
         <button type="button" onClick={onGratis} className="min-h-10 w-full text-sm font-semibold text-tinta-suave underline">

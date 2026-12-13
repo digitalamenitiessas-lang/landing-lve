@@ -5,8 +5,8 @@ import Link from "next/link";
 import ClubPagina from "@/components/libreta/ClubPagina";
 
 export const metadata: Metadata = {
-  title: "Club LVE · Café todos los meses",
-  description: "Sumate gratis al Club de La Vieja Escuela: café de bienvenida, descuentos e invitaciones. Con Premium y Gold, café y box dulce todos los meses.",
+  title: "Club LVE · Un café gratis todos los días",
+  description: "Sumate gratis al Club de La Vieja Escuela: un café por mes, descuentos e invitaciones. Con los planes pagos, un café gratis todos los días.",
   manifest: "/libreta.webmanifest",
 };
 

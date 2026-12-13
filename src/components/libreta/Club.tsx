@@ -33,7 +33,9 @@ export function Planes({
         const Icono = ICONO[p.id];
         const destacado = p.id === "premium";
         const oro = p.id === "gold";
-        const b = accion?.(p) ?? null;
+        const lleno = p.quedan === 0 && actual !== p.id;
+        const b0 = accion?.(p) ?? null;
+        const b = b0 && lleno ? { texto: "Lugares completos", onClick: () => {}, deshabilitado: true } : b0;
         return (
           <li
             key={p.id}
@@ -53,6 +55,11 @@ export function Planes({
             </p>
             <h3 className={clsx("titulo-afiche mt-1 text-2xl", oro ? "text-sol" : destacado ? "text-tiza" : "text-verde")}>{p.nombre}</h3>
             <p className="mt-1 text-sm opacity-85">{p.lema}</p>
+            {typeof p.quedan === "number" && (
+              <p className={clsx("mt-3 inline-flex self-start rounded-full px-3 py-1 text-xs font-bold", oro ? "bg-sol text-tinta" : "bg-tiza text-verde")}>
+                {p.quedan === 0 ? "Socios fundadores: lugares completos" : `Socios fundadores · ${p.quedan === 1 ? "queda 1 lugar" : `quedan ${p.quedan} lugares`}`}
+              </p>
+            )}
             <p className="mt-4">
               <span className="titulo-afiche text-4xl">{p.precio ? pesos(p.precio) : "$0"}</span>
               <span className="text-sm opacity-80">{p.precio ? " / mes" : " para siempre"}</span>
@@ -177,7 +184,8 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
 
   const disponibleHoy: string[] = [];
   if (club.bienvenida) disponibleHoy.push("tu café de bienvenida");
-  if (club.cafes.quedan) disponibleHoy.push(`${club.cafes.quedan} ${club.cafes.quedan === 1 ? "café" : "cafés"}`);
+  const cafeDiario = club.cafes_por === "dia";
+  if (club.cafes.quedan) disponibleHoy.push(cafeDiario ? "tu café de hoy" : club.cafes.quedan === 1 ? `tu café de ${club.mes}` : `${club.cafes.quedan} cafés`);
   if (club.cuarto.quedan) disponibleHoy.push("tu 1/4 de café");
   if (club.box.quedan) disponibleHoy.push("tu box dulce");
 
@@ -186,7 +194,7 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
       {p.id === "gratis" ? (
         <div className="rounded-2xl bg-verde px-4 py-3 text-tiza">
           <p className="flex items-center gap-2 font-bold">
-            <Crown className="size-4 text-sol" aria-hidden="true" /> Café todos los meses, débito automático
+            <Crown className="size-4 text-sol" aria-hidden="true" /> Un café gratis todos los días
           </p>
           <p className="mt-0.5 text-sm text-tiza/85">Elegí tu plan y pagás con Mercado Pago. Lo das de baja cuando quieras desde acá.</p>
         </div>
@@ -244,7 +252,7 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
             Para usar hoy: <strong>{disponibleHoy.join(", ")}</strong>. Mostrá tu QR en la caja.
           </>
         ) : (
-          <>Este mes ya usaste todo lo incluido. Se renueva el 1°.</>
+          <>{cafeDiario ? "Ya tomaste tu café de hoy. Mañana tenés otro esperándote." : "Este mes ya usaste todo lo incluido. Se renueva el 1°."}</>
         )}
       </p>
 
@@ -257,7 +265,20 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
             <p className="mt-1 text-xs text-tinta-suave">Invitación de la casa, una sola vez.</p>
           </div>
         )}
-        <Contador titulo={`Cafés de ${club.mes}`} c={club.cafes} icono={Coffee} />
+        {cafeDiario ? (
+          <div className={clsx("rounded-2xl p-3", club.cafes.quedan ? "bg-verde/10 ring-1 ring-verde/30" : "bg-tinta/5")}>
+            <p className="flex items-center gap-1.5 text-sm font-bold text-tinta">
+              <Coffee className="size-4 text-verde" aria-hidden="true" /> Café de hoy
+            </p>
+            <p className="mt-1 text-sm font-semibold text-tinta">{club.cafes.quedan ? "Te está esperando" : "Ya lo tomaste"}</p>
+            <p className="text-xs text-tinta-suave">
+              {club.cafes_del_mes ? `Llevás ${club.cafes_del_mes} ${club.cafes_del_mes === 1 ? "café" : "cafés"} en ${club.mes}.` : "Uno por día, todos los días."}
+            </p>
+            {p.cafe_detalle && <p className="mt-1 text-xs text-tinta-suave">Vale por: {p.cafe_detalle.toLowerCase()}. En el salón.</p>}
+          </div>
+        ) : (
+          <Contador titulo={club.cafes.incluidos === 1 ? `Café de ${club.mes}` : `Cafés de ${club.mes}`} c={club.cafes} icono={Coffee} />
+        )}
         <Contador titulo="1/4 de café" c={club.cuarto} icono={Coffee} />
         <Contador titulo="Box dulce" c={club.box} icono={Gift} />
         {club.regalo && !club.regalo.entregado && (
@@ -268,7 +289,9 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
             <p className="mt-1 text-xs text-tinta-suave">
               {club.regalo.disponible
                 ? "¡Ya es tuya! Retirala mostrando tu QR."
-                : `De regalo desde tu ${club.regalo.desde_cobro}° mes. Vas ${club.regalo.cobros} de ${club.regalo.desde_cobro}.`}
+                : club.regalo.desde_cobro <= 1
+                  ? "De regalo con tu primer mes. Se habilita cuando entra el primer cobro."
+                  : `De regalo desde tu ${club.regalo.desde_cobro}° mes. Vas ${club.regalo.cobros} de ${club.regalo.desde_cobro}.`}
             </p>
           </div>
         )}

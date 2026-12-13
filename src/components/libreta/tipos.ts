@@ -77,6 +77,10 @@ export type PlanClub = {
   lema: string;
   precio: number;
   cafes_mes: number;
+  cafes_dia?: number;
+  cafe_detalle?: string;
+  /** Lugares de socios fundadores que quedan (null o ausente = sin tope). */
+  quedan?: number | null;
   cuarto_mes: number;
   cuarto_detalle: string;
   box_mes: number;
@@ -107,6 +111,8 @@ export type BeneficiosClub = {
   mes: string;
   bienvenida: boolean;
   cafes: Cupo;
+  cafes_por?: "dia" | "mes";
+  cafes_del_mes?: number;
   cuarto: Cupo;
   box: Cupo;
   descuentos: string[];
@@ -125,13 +131,15 @@ export function pesos(n: number) {
 /** Lista de beneficios de un plan, en el orden en que se venden. */
 export function beneficiosDePlan(p: PlanClub): string[] {
   const b: string[] = [];
-  if (p.id === "gratis") b.push("Café de bienvenida gratis");
-  if (p.cafes_mes) b.push(`${p.cafes_mes} cafés por mes en el salón`);
+  const cuales = p.cafe_detalle ? ` (${p.cafe_detalle.toLowerCase()})` : "";
+  if (p.cafes_dia) b.push(`${p.cafes_dia === 1 ? "Un café gratis todos los días" : `${p.cafes_dia} cafés gratis todos los días`} en el salón${cuales}`);
+  else if (p.cafes_mes) b.push(`${p.cafes_mes === 1 ? "Un café gratis todos los meses" : `${p.cafes_mes} cafés gratis por mes`} en el salón${cuales}`);
+  else if (p.id === "gratis") b.push("Café de bienvenida gratis");
   if (p.cuarto_mes) b.push(`${p.cuarto_mes === 1 ? "1/4" : `${p.cuarto_mes} cuartos`} de café para llevar${p.cuarto_detalle ? ` (${p.cuarto_detalle.toLowerCase()})` : ""}`);
   if (p.box_mes) b.push(`${p.box_mes === 1 ? "Box dulce" : `${p.box_mes} box dulces`} todos los meses`);
   if (p.descuento_salon) b.push(`${p.descuento_salon}% de descuento en el salón`);
   if (p.descuento_cuarto) b.push(`${p.descuento_cuarto}% en cuartos de café para llevar`);
-  if (p.regalo && p.regalo_mes) b.push(`${p.regalo} de regalo desde el ${p.regalo_mes}° mes`);
+  if (p.regalo && p.regalo_mes) b.push(p.regalo_mes === 1 ? `${p.regalo} de regalo el primer mes` : `${p.regalo} de regalo desde el ${p.regalo_mes}° mes`);
   if (p.cumple) b.push(`${p.cumple} 🎂`);
   return [...b, ...p.extras.filter((x) => !b.includes(x))];
 }

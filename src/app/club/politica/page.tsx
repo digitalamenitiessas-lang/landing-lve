@@ -124,7 +124,9 @@ export default function Politica() {
         <S t="9. Uso del Club">
           <ul className="list-disc space-y-1 pl-5">
             <li>El plan es personal y está asociado a tu DNI: los beneficios se usan mostrando tu QR y no se transfieren.</li>
-            <li>El café de bienvenida es uno por persona.</li>
+            <li>El café gratis es uno por persona, para tomar en el salón (no para llevar ni por delivery), y no se acumula de un día para el otro ni de un mes para el otro.</li>
+            <li>Vale por los cafés clásicos que indica cada plan, en su tamaño y receta estándar. Otras bebidas, los agregados y las leches especiales se pagan aparte, con el descuento del plan si corresponde.</li>
+            <li>Los lugares de socios fundadores son limitados. Cuando se completan, el plan deja de ofrecerse hasta que se abran nuevos lugares.</li>
             <li>
               El uso indebido (cuentas duplicadas, prestar el QR, reventa) puede llevar a la baja del Club. Si eso pasa con un plan pago, se deja de cobrar
               y se reintegra la parte del mes no usada.
