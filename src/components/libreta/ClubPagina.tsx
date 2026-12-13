@@ -22,7 +22,7 @@ const PASOS = [
 const PREGUNTAS = [
   { p: "¿Cómo se cobra?", r: "Con débito automático en tu tarjeta a través de Mercado Pago, una vez por mes. No guardamos los datos de tu tarjeta." },
   { p: "¿Puedo darme de baja?", r: "Sí, cuando quieras y desde tu libreta. No se te cobra más y seguís con los beneficios hasta el fin del mes pago." },
-  { p: "¿Cuándo se renuevan los cafés?", r: "El 1° de cada mes. Los que no usaste no se acumulan, así que ¡vení a buscarlos!" },
+  { p: "¿Cuándo se renuevan los cafés?", r: "El café diario de los planes pagos, cada mañana. Lo mensual (el café del plan gratis y el 1/4 de café) se renueva cada mes el mismo día en que te sumaste al Club: si entraste un 15, se renueva todos los 15. Lo que no usaste no se acumula, así que ¡vení a buscarlo!" },
   { p: "¿Vale en las dos sucursales?", r: "Sí: Santa Fe 746 y 24 de Septiembre y Chacabuco." },
   { p: "¿Necesito contraseña?", r: "No. Entrás con un código que te llega al email, una sola vez. Después la libreta queda abierta en tu celular." },
 ];
@@ -163,7 +163,7 @@ export default function ClubPagina() {
           <li>El Club es un programa de beneficios de La Vieja Escuela. Es personal: la libreta y el QR no se prestan ni se transfieren.</li>
           <li>Los beneficios se usan mostrando el QR en vivo en la caja. El café gratis es uno por persona, para tomar en el salón (no para llevar ni por delivery), y no se acumula de un día para el otro. Vale por los cafés clásicos que indica cada plan, en su tamaño y receta estándar; otras bebidas, los agregados y las leches especiales se pagan aparte.</li>
           <li>Los lugares de socios fundadores son limitados. Cuando se completan, el plan deja de ofrecerse hasta que se abran nuevos lugares.</li>
-          <li>El café por día se renueva cada mañana. Los cupos mensuales (café del mes, cuarto de café) se renuevan el 1° de cada mes y no se acumulan.</li>
+          <li>El café por día se renueva cada mañana. Los cupos mensuales (café del mes, cuarto de café) se renuevan cada mes el mismo día en que te sumaste al Club y no se acumulan.</li>
           <li>Los planes pagos se cobran por mes adelantado con débito automático de Mercado Pago. Se pueden dar de baja en cualquier momento desde la libreta; no hay reintegro del mes en curso, salvo arrepentimiento dentro de los 10 días de contratar (se devuelve todo).</li>
           <li>La Vieja Escuela puede cambiar los beneficios o precios avisando con 30 días; quien no esté de acuerdo puede darse de baja.</li>
           <li>El uso indebido (capturas, préstamo del QR, cuentas duplicadas) habilita la baja del Club.</li>

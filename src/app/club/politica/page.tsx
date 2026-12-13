@@ -82,7 +82,7 @@ export default function Politica() {
           <ul className="list-disc space-y-1 pl-5">
             <li>Se cobra por adelantado, una vez por mes, el mismo día en que contrataste. La suscripción se renueva sola hasta que la des de baja.</li>
             <li>Si un cobro es rechazado, Mercado Pago lo reintenta. Mantenés el plan 5 días más; si no se logra cobrar, pasás al plan Gratis sin cargo alguno.</li>
-            <li>Los cupos del mes (cafés, 1/4, box) se renuevan el día 1 y no se acumulan ni se cambian por dinero.</li>
+            <li>El café diario se renueva cada mañana. Los cupos mensuales (café del mes, 1/4 de café) se renuevan cada mes el mismo día en que te sumaste al Club (si ese día no existe en el mes, el último día del mes) y no se acumulan ni se cambian por dinero.</li>
             <li>El regalo por permanencia (por ejemplo, la prensa francesa del plan Gold) se entrega desde el cobro indicado en el plan y una sola vez por persona.</li>
           </ul>
         </S>

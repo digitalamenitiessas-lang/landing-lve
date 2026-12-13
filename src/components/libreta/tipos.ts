@@ -111,6 +111,7 @@ export type BeneficiosClub = {
   mes: string;
   bienvenida: boolean;
   cafes: Cupo;
+  ciclo?: { desde: string; renueva: string; renueva_texto: string };
   cafes_por?: "dia" | "mes";
   cafes_del_mes?: number;
   cuarto: Cupo;

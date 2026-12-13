@@ -93,7 +93,7 @@ export function Planes({
 /* Mi plan (libreta del egresado)                                      */
 /* ------------------------------------------------------------------ */
 
-function Contador({ titulo, c, icono: Icono }: { titulo: string; c: Cupo; icono: typeof Coffee }) {
+function Contador({ titulo, c, icono: Icono, renueva }: { titulo: string; c: Cupo; icono: typeof Coffee; renueva?: string }) {
   if (!c.incluidos) return null;
   return (
     <div className={clsx("rounded-2xl p-3", c.quedan ? "bg-verde/10 ring-1 ring-verde/30" : "bg-tinta/5")}>
@@ -105,7 +105,8 @@ function Contador({ titulo, c, icono: Icono }: { titulo: string; c: Cupo; icono:
           <span key={i} className={clsx("size-3.5 rounded-full", i < c.quedan ? "bg-verde" : "bg-tinta/15")} />
         ))}
       </div>
-      <p className="mt-1 text-xs text-tinta-suave">{c.quedan ? `Te ${c.quedan === 1 ? "queda" : "quedan"} ${c.quedan} de ${c.incluidos}` : "Ya lo usaste este mes"}</p>
+      <p className="mt-1 text-xs text-tinta-suave">{c.quedan ? `Te ${c.quedan === 1 ? "queda" : "quedan"} ${c.quedan} de ${c.incluidos}` : "Ya lo usaste este mes"}
+        {renueva ? ` · se renueva el ${renueva}` : ""}</p>
     </div>
   );
 }
@@ -185,7 +186,7 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
   const disponibleHoy: string[] = [];
   if (club.bienvenida) disponibleHoy.push("tu café de bienvenida");
   const cafeDiario = club.cafes_por === "dia";
-  if (club.cafes.quedan) disponibleHoy.push(cafeDiario ? "tu café de hoy" : club.cafes.quedan === 1 ? `tu café de ${club.mes}` : `${club.cafes.quedan} cafés`);
+  if (club.cafes.quedan) disponibleHoy.push(cafeDiario ? "tu café de hoy" : club.cafes.quedan === 1 ? "tu café del mes" : `${club.cafes.quedan} cafés`);
   if (club.cuarto.quedan) disponibleHoy.push("tu 1/4 de café");
   if (club.box.quedan) disponibleHoy.push("tu box dulce");
 
@@ -252,7 +253,7 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
             Para usar hoy: <strong>{disponibleHoy.join(", ")}</strong>. Mostrá tu QR en la caja.
           </>
         ) : (
-          <>{cafeDiario ? "Ya tomaste tu café de hoy. Mañana tenés otro esperándote." : "Este mes ya usaste todo lo incluido. Se renueva el 1°."}</>
+          <>{cafeDiario ? "Ya tomaste tu café de hoy. Mañana tenés otro esperándote." : `Este mes ya usaste todo lo incluido. Se renueva el ${club.ciclo?.renueva_texto ?? "mismo día del mes en que entraste"}.`}</>
         )}
       </p>
 
@@ -272,15 +273,15 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
             </p>
             <p className="mt-1 text-sm font-semibold text-tinta">{club.cafes.quedan ? "Te está esperando" : "Ya lo tomaste"}</p>
             <p className="text-xs text-tinta-suave">
-              {club.cafes_del_mes ? `Llevás ${club.cafes_del_mes} ${club.cafes_del_mes === 1 ? "café" : "cafés"} en ${club.mes}.` : "Uno por día, todos los días."}
+              {club.cafes_del_mes ? `Llevás ${club.cafes_del_mes} ${club.cafes_del_mes === 1 ? "café" : "cafés"} en este mes de socio.` : "Uno por día, todos los días."}
             </p>
             {p.cafe_detalle && <p className="mt-1 text-xs text-tinta-suave">Vale por: {p.cafe_detalle.toLowerCase()}. En el salón.</p>}
           </div>
         ) : (
-          <Contador titulo={club.cafes.incluidos === 1 ? `Café de ${club.mes}` : `Cafés de ${club.mes}`} c={club.cafes} icono={Coffee} />
+          <Contador titulo={club.cafes.incluidos === 1 ? "Café del mes" : "Cafés del mes"} c={club.cafes} icono={Coffee} renueva={club.ciclo?.renueva_texto} />
         )}
-        <Contador titulo="1/4 de café" c={club.cuarto} icono={Coffee} />
-        <Contador titulo="Box dulce" c={club.box} icono={Gift} />
+        <Contador titulo="1/4 de café" c={club.cuarto} icono={Coffee} renueva={club.ciclo?.renueva_texto} />
+        <Contador titulo="Box dulce" c={club.box} icono={Gift} renueva={club.ciclo?.renueva_texto} />
         {club.regalo && !club.regalo.entregado && (
           <div className={clsx("rounded-2xl p-3", club.regalo.disponible ? "bg-sol/40 ring-2 ring-sol" : "bg-tinta/5")}>
             <p className="flex items-center gap-1.5 text-sm font-bold text-tinta">
