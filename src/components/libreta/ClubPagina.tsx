@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { BellRing, Coffee, CreditCard, Gift, QrCode, Sparkles } from "lucide-react";
 import { Planes } from "./Club";
 import { Escuela } from "./Escuela";
-import { llamar, pesos, type PlanClub } from "./tipos";
+import { CLAVE_PLAN, llamar, pesos, type PlanClub } from "./tipos";
 
 const CLAVE_EMAIL = "lve_libreta_email";
 
@@ -31,6 +31,7 @@ export default function ClubPagina() {
   const [planes, setPlanes] = useState<PlanClub[] | null>(null);
   const [cobro, setCobro] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [elegido, setElegido] = useState<PlanClub | null>(null);
   const alta = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -46,7 +47,12 @@ export default function ClubPagina() {
     alta.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     setTimeout(() => document.getElementById("club-nombre")?.focus(), 400);
   };
+  const elegir = (p: PlanClub | null) => {
+    setElegido(p && p.precio > 0 ? p : null);
+    irAlAlta();
+  };
   const desde = planes?.filter((p) => p.precio > 0).sort((a, b) => a.precio - b.precio)[0];
+  const premium = planes?.find((p) => p.id === "premium");
 
   return (
     <div className="mx-auto max-w-5xl space-y-12">
@@ -55,16 +61,22 @@ export default function ClubPagina() {
           <p className="a-mano text-2xl text-rojo">Club LVE</p>
           <h1 className="titulo-afiche mt-1 text-4xl leading-tight text-verde sm:text-5xl">Tu café de todos los días, con beneficios de egresado</h1>
           <p className="mt-3 max-w-prose text-base text-tinta">
-            Sumate gratis y te invitamos el primer café. Si sos de venir seguido, con <strong>Premium</strong> o <strong>Gold</strong> tenés café en el salón, tu
-            cuarto de café para llevar y un box dulce todos los meses{desde ? <>, desde {pesos(desde.precio)} por mes</> : null}.
+            Con <strong>Premium</strong> o <strong>Gold</strong> tenés café en el salón, tu cuarto de café para llevar y un box dulce todos los meses
+            {desde ? <>, desde {pesos(desde.precio)} por mes</> : null}. Se paga solo, con débito automático de Mercado Pago, y lo das de baja cuando quieras.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" onClick={irAlAlta} className="boton boton-rojo">
-              <Gift className="size-5" aria-hidden="true" /> Quiero mi café gratis
-            </button>
+            {cobro && premium ? (
+              <button type="button" onClick={() => elegir(premium)} className="boton boton-rojo">
+                <Coffee className="size-5" aria-hidden="true" /> Quiero {premium.nombre} · {pesos(premium.precio)}/mes
+              </button>
+            ) : null}
             <a href="#planes" className="boton boton-tinta">
-              Ver planes
+              Ver los planes
             </a>
+            <button type="button" onClick={() => elegir(null)} className="min-h-12 px-2 text-sm font-semibold text-tinta underline">
+              <Gift className="mr-1 inline size-4" aria-hidden="true" />
+              Empezar gratis
+            </button>
           </div>
         </div>
         <ul className="grid gap-3">
@@ -103,16 +115,16 @@ export default function ClubPagina() {
             planes={planes}
             accion={(p) =>
               p.id === "gratis"
-                ? { texto: "Sumarme gratis", onClick: irAlAlta }
+                ? { texto: "Empezar gratis", onClick: () => elegir(null) }
                 : cobro
-                  ? { texto: `Empezar con ${p.nombre}`, onClick: irAlAlta }
+                  ? { texto: `Quiero ${p.nombre}`, onClick: () => elegir(p) }
                   : { texto: "Muy pronto", onClick: () => {}, deshabilitado: true }
             }
           />
         )}
         <p className="flex items-center gap-2 text-sm text-tinta-suave">
           <CreditCard className="size-4 shrink-0" aria-hidden="true" />
-          Los planes pagos se activan desde tu libreta, con débito mensual por Mercado Pago. Primero sumate gratis: es el mismo paso.
+          Elegís el plan, confirmás tu email con un código y pagás con Mercado Pago. Débito mensual; lo das de baja cuando quieras.
         </p>
       </section>
 
@@ -130,7 +142,7 @@ export default function ClubPagina() {
       </section>
 
       <section ref={alta} id="sumate" aria-labelledby="sumate-titulo" className="scroll-mt-6">
-        <Alta />
+        <Alta plan={elegido} onGratis={() => setElegido(null)} />
       </section>
 
       <section aria-labelledby="preguntas-titulo" className="space-y-3">
@@ -180,7 +192,7 @@ export default function ClubPagina() {
   );
 }
 
-function Alta() {
+function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void }) {
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [telefono, setTelefono] = useState("");
@@ -198,6 +210,8 @@ function Alta() {
       await llamar({ accion: "alta_club", nombre, email: limpio, telefono, acepta, cumple });
       try {
         localStorage.setItem(CLAVE_EMAIL, limpio);
+        if (plan) localStorage.setItem(CLAVE_PLAN, plan.id);
+        else localStorage.removeItem(CLAVE_PLAN);
       } catch {}
       window.location.href = "/libreta?codigo=1";
     } catch (err) {
@@ -209,12 +223,36 @@ function Alta() {
   const campo = "h-12 w-full rounded-xl border-2 border-tinta/60 bg-white px-3 text-base";
   return (
     <form onSubmit={enviar} className="mx-auto max-w-md space-y-3 rounded-3xl bg-papel-claro p-6 shadow-sm ring-1 ring-tinta/10">
-      <p className="flex items-center gap-2 text-sm font-semibold text-rojo">
-        <Coffee className="size-4" aria-hidden="true" /> El primer café lo invitamos nosotros
-      </p>
-      <h2 id="sumate-titulo" className="titulo-afiche text-3xl text-verde">
-        Sumate al Club
-      </h2>
+      {plan ? (
+        <>
+          <p className="flex items-center gap-2 text-sm font-semibold text-rojo">
+            <CreditCard className="size-4" aria-hidden="true" /> {pesos(plan.precio)} por mes · débito automático
+          </p>
+          <h2 id="sumate-titulo" className="titulo-afiche text-3xl text-verde">
+            Sumate a {plan.nombre}
+          </h2>
+          <ol className="space-y-1 rounded-2xl bg-sol/25 px-4 py-3 text-sm text-tinta">
+            <li>
+              <strong>1.</strong> Completás tus datos.
+            </li>
+            <li>
+              <strong>2.</strong> Ponés el código que te llega al email.
+            </li>
+            <li>
+              <strong>3.</strong> Pagás con Mercado Pago y tu plan queda activo.
+            </li>
+          </ol>
+        </>
+      ) : (
+        <>
+          <p className="flex items-center gap-2 text-sm font-semibold text-rojo">
+            <Coffee className="size-4" aria-hidden="true" /> El primer café lo invitamos nosotros
+          </p>
+          <h2 id="sumate-titulo" className="titulo-afiche text-3xl text-verde">
+            Sumate al Club
+          </h2>
+        </>
+      )}
       <div>
         <label htmlFor="club-nombre" className="mb-1 block text-sm font-semibold text-tinta">
           Nombre y apellido
@@ -258,7 +296,7 @@ function Alta() {
         <label htmlFor="club-cumple-alta" className="mb-1 block text-sm font-semibold text-tinta">
           Tu cumpleaños <span className="font-normal text-tinta-suave">(opcional, hay regalo)</span>
         </label>
-        <input id="club-cumple-alta" type="date" autoComplete="bday" value={cumple} onChange={(e) => setCumple(e.target.value)} className={campo} />
+        <input id="club-cumple-alta" type="date" autoComplete="bday" value={cumple} onChange={(e) => setCumple(e.target.value)} className={`${campo} block min-w-0 appearance-none`} />
       </div>
       <label className="flex items-start gap-2 text-sm text-tinta">
         <input type="checkbox" required checked={acepta} onChange={(e) => setAcepta(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-verde" />
@@ -275,9 +313,17 @@ function Alta() {
         </span>
       </label>
       <button type="submit" disabled={enviando} aria-busy={enviando || undefined} className="boton boton-verde w-full">
-        {enviando ? "Sumándote…" : "Sumarme gratis"}
+        {enviando ? "Sumándote…" : plan ? "Seguir al pago" : "Sumarme gratis"}
       </button>
-      <p className="text-xs text-tinta-suave">Te mandamos un código de 6 números al email para abrir tu libreta. Sin contraseñas.</p>
+      <p className="text-xs text-tinta-suave">
+        Te mandamos un código de 6 números al email para abrir tu libreta. Sin contraseñas.
+        {plan ? " Al entrar se abre el pago de Mercado Pago. Incluye el café de bienvenida." : ""}
+      </p>
+      {plan && (
+        <button type="button" onClick={onGratis} className="min-h-10 w-full text-sm font-semibold text-tinta-suave underline">
+          Prefiero empezar gratis
+        </button>
+      )}
       {error && (
         <p role="alert" className="rounded-xl bg-rojo/10 px-3 py-2 text-sm font-semibold text-rojo-oscuro">
           {error}

@@ -6,10 +6,10 @@
  * - <TuPlan>: en la libreta del egresado, lo que le queda este mes, su
  *   suscripción y el botón para mejorar el plan (Mercado Pago, débito mensual).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cake, Check, Coffee, Crown, CreditCard, Gift, Medal, Sparkles } from "lucide-react";
 import clsx from "clsx";
-import { beneficiosDePlan, fecha, llamar, pesos, type BeneficiosClub, type Cupo, type PlanClub, type PlanId } from "./tipos";
+import { beneficiosDePlan, CLAVE_PLAN, fecha, llamar, pesos, type BeneficiosClub, type Cupo, type PlanClub, type PlanId } from "./tipos";
 
 const ICONO: Record<PlanId, typeof Coffee> = { gratis: Coffee, premium: Medal, gold: Crown };
 
@@ -106,13 +106,34 @@ function Contador({ titulo, c, icono: Icono }: { titulo: string; c: Cupo; icono:
 export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () => void }) {
   const [planes, setPlanes] = useState<PlanClub[] | null>(null);
   const [eligiendo, setEligiendo] = useState<PlanClub | null>(null);
-  const [verPlanes, setVerPlanes] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [ocupado, setOcupado] = useState(false);
   const p = club.plan;
   const sus = club.suscripcion;
   const Icono = ICONO[p.id];
+  const puedeMejorar = p.id !== "gold" && club.cobro_disponible;
+  const [verPlanes, setVerPlanes] = useState(p.id === "gratis" && club.cobro_disponible);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [pedido, setPedido] = useState<string | null>(null);
+
+  // Si eligió un plan pago en /club, al entrar se abre directo el pago.
+  useEffect(() => {
+    let id: string | null = null;
+    try {
+      id = localStorage.getItem(CLAVE_PLAN);
+      localStorage.removeItem(CLAVE_PLAN);
+    } catch {}
+    if (!id || id === p.id || !club.cobro_disponible || sus?.estado === "activa") return;
+    setPedido(id);
+    setVerPlanes(true);
+  }, [p.id, club.cobro_disponible, sus?.estado]);
+
+  useEffect(() => {
+    if (!pedido || !planes) return;
+    const x = planes.find((q) => q.id === pedido && q.precio > 0);
+    if (x) setEligiendo(x);
+    setPedido(null);
+  }, [pedido, planes]);
 
   // Vuelta de Mercado Pago (?club=listo): se pone al día la suscripción.
   useEffect(() => {
@@ -160,6 +181,40 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
   if (club.cuarto.quedan) disponibleHoy.push("tu 1/4 de café");
   if (club.box.quedan) disponibleHoy.push("tu box dulce");
 
+  const mejora = puedeMejorar ? (
+    <div className="space-y-3">
+      {p.id === "gratis" ? (
+        <div className="rounded-2xl bg-verde px-4 py-3 text-tiza">
+          <p className="flex items-center gap-2 font-bold">
+            <Crown className="size-4 text-sol" aria-hidden="true" /> Café todos los meses, débito automático
+          </p>
+          <p className="mt-0.5 text-sm text-tiza/85">Elegí tu plan y pagás con Mercado Pago. Lo das de baja cuando quieras desde acá.</p>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setVerPlanes((v) => !v)} aria-expanded={verPlanes} className="boton boton-rojo w-full">
+          <Crown className="size-4" aria-hidden="true" /> Pasate a Gold
+        </button>
+      )}
+      {verPlanes &&
+        (!planes ? (
+          <p role="status" className="text-sm text-tinta-suave">
+            Cargando planes…
+          </p>
+        ) : (
+          <Planes
+            planes={p.id === "gratis" ? planes.filter((x) => x.id !== "gratis") : planes}
+            actual={p.id}
+            accion={(x) =>
+              x.id === "gratis" || x.id === p.id || (p.id === "gold" && x.id === "premium")
+                ? null
+                : { texto: `Quiero ${x.nombre} · ${pesos(x.precio)}/mes`, onClick: () => setEligiendo(x) }
+            }
+          />
+        ))}
+      {eligiendo && <Suscribir plan={eligiendo} onCerrar={() => setEligiendo(null)} />}
+    </div>
+  ) : null;
+
   return (
     <section className="space-y-4 rounded-3xl bg-papel-claro p-5 ring-1 ring-tinta/10" aria-labelledby="tu-plan">
       <div className="flex items-start gap-3">
@@ -180,6 +235,8 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
           {aviso}
         </p>
       )}
+
+      {p.id === "gratis" && mejora}
 
       <p className="rounded-2xl bg-sol/25 px-4 py-3 text-sm text-tinta">
         {disponibleHoy.length ? (
@@ -245,6 +302,15 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
                 : "Tu suscripción está pausada en Mercado Pago"}
           </p>
           {sus.estado === "activa" && sus.proximo_cobro && <p className="mt-0.5 text-xs text-tinta-suave">Próximo cobro: {fecha(sus.proximo_cobro)}</p>}
+          {sus.cobro_fallido && (
+            <div role="alert" className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs leading-relaxed text-red-800 ring-1 ring-red-200">
+              <p className="font-semibold">No pudimos cobrar tu última cuota.</p>
+              <p>
+                Entrá a la app de Mercado Pago, abrí <strong>Suscripciones</strong>, elegí <strong>Club LVE</strong> y cambiá la tarjeta. Mercado Pago vuelve a
+                intentar solo.{club.plan_hasta ? ` Tus beneficios siguen hasta el ${fecha(club.plan_hasta)}.` : ""}
+              </p>
+            </div>
+          )}
           {sus.estado !== "pendiente" && (
             <button type="button" onClick={() => void cancelar()} disabled={ocupado} className="mt-2 min-h-10 text-xs font-semibold text-tinta-suave underline">
               Dar de baja el plan
@@ -254,33 +320,7 @@ export function TuPlan({ club, onCambio }: { club: BeneficiosClub; onCambio: () 
       )}
       {!sus && p.id !== "gratis" && club.plan_hasta && <p className="text-xs text-tinta-suave">Tu plan está activo hasta el {fecha(club.plan_hasta)}.</p>}
 
-      {p.id !== "gold" && club.cobro_disponible && (
-        <button type="button" onClick={() => setVerPlanes((v) => !v)} aria-expanded={verPlanes} className="boton boton-rojo w-full">
-          <Crown className="size-4" aria-hidden="true" /> {p.id === "gratis" ? "Conocé los planes con café todos los meses" : "Pasate a Gold"}
-        </button>
-      )}
-
-      {verPlanes && (
-        <div className="space-y-3 pt-2">
-          {!planes ? (
-            <p role="status" className="text-sm text-tinta-suave">
-              Cargando planes…
-            </p>
-          ) : (
-            <Planes
-              planes={planes}
-              actual={p.id}
-              accion={(x) =>
-                x.id === "gratis" || x.id === p.id || (p.id === "gold" && x.id === "premium")
-                  ? null
-                  : { texto: `Quiero ${x.nombre}`, onClick: () => setEligiendo(x) }
-              }
-            />
-          )}
-        </div>
-      )}
-
-      {eligiendo && <Suscribir plan={eligiendo} onCerrar={() => setEligiendo(null)} />}
+      {p.id !== "gratis" && mejora}
       {error && (
         <p role="alert" className="text-sm font-semibold text-rojo-oscuro">
           {error}
@@ -295,6 +335,10 @@ function Suscribir({ plan, onCerrar }: { plan: PlanClub; onCerrar: () => void })
   const [email, setEmail] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem("lve_libreta_email") ?? ""));
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [plan.id]);
 
   async function ir(e: React.FormEvent) {
     e.preventDefault();
@@ -310,7 +354,7 @@ function Suscribir({ plan, onCerrar }: { plan: PlanClub; onCerrar: () => void })
   }
 
   return (
-    <form onSubmit={ir} className="lve-aparece space-y-3 rounded-2xl bg-white p-4 ring-2 ring-verde">
+    <form ref={ref} onSubmit={ir} className="lve-aparece space-y-3 rounded-2xl bg-white p-4 ring-2 ring-verde">
       <p className="text-sm text-tinta">
         Plan <strong>{plan.nombre}</strong>: <strong>{pesos(plan.precio)} por mes</strong> con débito automático en tu tarjeta. Lo das de baja cuando quieras desde acá.
       </p>
@@ -380,7 +424,7 @@ function Cumple({ c, onCambio }: { c: NonNullable<BeneficiosClub["cumple"]>; onC
         <Cake className="size-4 text-rojo" aria-hidden="true" /> ¿Cuándo es tu cumple? {c.regalo ? `Te regalamos: ${c.regalo.toLowerCase()}.` : ""}
       </label>
       <div className="flex gap-2">
-        <input id="club-cumple" type="date" required value={valor} onChange={(e) => setValor(e.target.value)} className="h-11 flex-1 rounded-xl border-2 border-tinta/40 bg-white px-3" />
+        <input id="club-cumple" type="date" required value={valor} onChange={(e) => setValor(e.target.value)} className="h-11 min-w-0 flex-1 appearance-none rounded-xl border-2 border-tinta/40 bg-white px-3" />
         <button type="submit" disabled={ocupado} className="boton boton-verde px-4">
           Guardar
         </button>

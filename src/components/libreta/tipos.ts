@@ -111,7 +111,7 @@ export type BeneficiosClub = {
   box: Cupo;
   descuentos: string[];
   extras: string[];
-  suscripcion: { id: string; plan: PlanId; monto: number; estado: "pendiente" | "activa" | "pausada" | "cancelada"; proximo_cobro: string | null; ultimo_cobro: string | null } | null;
+  suscripcion: { id: string; plan: PlanId; monto: number; estado: "pendiente" | "activa" | "pausada" | "cancelada"; proximo_cobro: string | null; ultimo_cobro: string | null; cobro_fallido?: boolean } | null;
   cobro_disponible: boolean;
   cumple?: { regalo: string; fecha: string | null; disponible: boolean; usado: boolean };
   regalo?: { texto: string; desde_cobro: number; cobros: number; disponible: boolean; entregado: boolean } | null;
@@ -168,3 +168,6 @@ export function vibrar(patron: number | number[]) {
     /* sin vibración */
   }
 }
+
+/** Plan pago elegido en /club: la libreta lo lee al entrar y abre el pago. */
+export const CLAVE_PLAN = "lve_club_plan";
