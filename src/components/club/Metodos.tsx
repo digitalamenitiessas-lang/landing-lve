@@ -203,7 +203,9 @@ function Temporizador({ pasos }: { pasos: Paso[] }) {
     return () => clearInterval(t);
   }, [andando, pasos]);
 
-  useEffect(() => ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), [paso]);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [paso]);
 
   const reset = () => {
     setAndando(false);
