@@ -91,7 +91,8 @@ export function Estrellitas({ est, onCambio }: { est: Datos; onCambio: () => voi
   const alcanzan = kiosco.filter((k) => k.estrellitas <= est.saldo);
   const proximo = kiosco.find((k) => k.estrellitas > est.saldo) ?? null;
   const doble = hoyDoble(r, est.cumple_mes);
-  const sugerencias = (est.sugerencias ?? []).slice(0, 3);
+  // Lo que ya dice el pizarrón ("te faltan X para la medialuna") no se repite como oferta.
+  const sugerencias = (est.sugerencias ?? []).filter((s) => s.motivo || s.producto || s.item_id !== proximo?.id).slice(0, 3);
   const favoritos = (est.favoritos ?? []).filter((f) => !f.elegido).slice(0, 5);
   const gustos = est.gustos ?? null;
   const tieneGustos = !!gustos && (gustos.favoritos.length > 0 || !!gustos.leche || !!gustos.dulce_salado || !!gustos.nota);
@@ -336,6 +337,7 @@ const DULCE: { v: Gustos["dulce_salado"]; t: string }[] = [
   { v: "los dos", t: "Los dos" },
 ];
 const MAX_FAVORITOS = 12;
+const CLASICOS = [/^cafe|espresso|cortado|lagrima|americano|lungo/, /latte|flat white|capuch|capuccino|mocca|submarino/, /medialuna|croissant/, /tostad|tostado/, /budin|torta|alfajor|cookie|brownie|scon/, /jugo|limonada|licuado/, /desayuno|merienda/];
 
 function normal(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -345,7 +347,6 @@ function EditorGustos({ gustos, onCerrar, onGuardado }: { gustos: Gustos | null;
   const [carta, setCarta] = useState<PlatoCarta[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [cat, setCat] = useState<string | null>(null);
   const [elegidos, setElegidos] = useState<{ id: string; nombre: string }[]>(gustos?.favoritos ?? []);
   const [leche, setLeche] = useState<Leche | null>(gustos?.leche ?? null);
   const [dulce, setDulce] = useState<Gustos["dulce_salado"]>(gustos?.dulce_salado ?? null);
@@ -360,11 +361,17 @@ function EditorGustos({ gustos, onCerrar, onGuardado }: { gustos: Gustos | null;
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  const categorias = useMemo(() => [...new Set((carta ?? []).map((p) => p.categoria).filter(Boolean))], [carta]);
   const visibles = useMemo(() => {
     const t = normal(q.trim());
-    return (carta ?? []).filter((p) => (!cat || p.categoria === cat) && (!t || normal(p.nombre).includes(t))).slice(0, 60);
-  }, [carta, q, cat]);
+    const lista = carta ?? [];
+    if (t) return lista.filter((p) => normal(p.nombre).includes(t)).slice(0, 60);
+    // Sin búsqueda: primero lo de todos los días en un café (cafés, medialunas, tostados…).
+    const puntaje = (n: string) => {
+      const i = CLASICOS.findIndex((re) => re.test(normal(n)));
+      return i < 0 ? CLASICOS.length : i;
+    };
+    return [...lista].sort((a, b) => puntaje(a.nombre) - puntaje(b.nombre) || a.nombre.localeCompare(b.nombre, "es")).slice(0, 40);
+  }, [carta, q]);
   const elegido = (id: string) => elegidos.some((e) => e.id === id);
 
   function alternar(p: PlatoCarta) {
@@ -405,7 +412,7 @@ function EditorGustos({ gustos, onCerrar, onGuardado }: { gustos: Gustos | null;
         </header>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="text-sm font-semibold">¿Qué te gusta de la carta?</legend>
             <p className="text-xs text-tinta-suave">
               Elegí hasta {MAX_FAVORITOS}. {elegidos.length > 0 && `Llevás ${elegidos.length}.`}
@@ -430,24 +437,10 @@ function EditorGustos({ gustos, onCerrar, onGuardado }: { gustos: Gustos | null;
                 className="h-12 w-full rounded-xl border-2 border-tinta/30 bg-white pr-3 pl-9 text-base"
               />
             </label>
-            {categorias.length > 1 && (
-              <div className="-mx-5 mt-2 flex gap-1.5 overflow-x-auto px-5 pb-1">
-                {[null, ...categorias].map((c) => (
-                  <button
-                    key={c ?? "todo"}
-                    type="button"
-                    onClick={() => setCat(c)}
-                    aria-pressed={cat === c}
-                    className={clsx("min-h-9 shrink-0 rounded-full px-3 text-xs font-semibold ring-1", cat === c ? "bg-tinta text-tiza ring-tinta" : "bg-white text-tinta ring-tinta/15")}
-                  >
-                    {c ?? "Todo"}
-                  </button>
-                ))}
-              </div>
-            )}
             <div className="mt-2 max-h-64 overflow-y-auto rounded-2xl bg-white ring-1 ring-tinta/10">
               {!carta && !error && <p className="p-4 text-center text-sm text-tinta-suave">Trayendo la carta…</p>}
-              {carta && visibles.length === 0 && <p className="p-4 text-center text-sm text-tinta-suave">No encontramos eso en la carta.</p>}
+              {carta && visibles.length === 0 && <p className="p-4 text-center text-sm text-tinta-suave">No encontramos «{q.trim()}» en la carta.</p>}
+              {carta && !q.trim() && visibles.length > 0 && <p className="px-3 pt-2 text-[11px] font-semibold tracking-wide text-tinta-suave uppercase">Lo más pedido en LVE · buscá el resto arriba</p>}
               <ul className="divide-y divide-tinta/5">
                 {visibles.map((p) => {
                   const si = elegido(p.id);
@@ -472,7 +465,7 @@ function EditorGustos({ gustos, onCerrar, onGuardado }: { gustos: Gustos | null;
             </div>
           </fieldset>
 
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="text-sm font-semibold">¿Con qué leche?</legend>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {LECHES.map((l) => (
@@ -483,7 +476,7 @@ function EditorGustos({ gustos, onCerrar, onGuardado }: { gustos: Gustos | null;
             </div>
           </fieldset>
 
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="text-sm font-semibold">¿Dulce o salado?</legend>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {DULCE.map((d) => (
