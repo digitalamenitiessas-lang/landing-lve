@@ -26,6 +26,53 @@ import {
 } from "./tipos";
 
 const MULT: Record<string, string> = { "1": "", "1.5": "x1,5", "2": "x2" };
+const CLAVE_PREGUNTADO = "lve_gustos_preguntado";
+
+/** El QR está arriba de todo, en el carnet. */
+function irAlQr() {
+  const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: quieto ? "auto" : "smooth" });
+}
+
+/** Festejo cuando la caja le suma y llega a un premio nuevo. */
+function PremioAlcanzado({ premio, onCerrar }: { premio: ItemKiosco; onCerrar: () => void }) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialogo.current?.showModal();
+    vibrar([60, 50, 60, 50, 120]);
+  }, []);
+  return (
+    <dialog
+      ref={dialogo}
+      onClose={onCerrar}
+      aria-labelledby="premio-titulo"
+      className="pizarra m-auto w-[min(100%-2rem,24rem)] overflow-hidden rounded-3xl p-6 text-center shadow-2xl backdrop:bg-tinta/70"
+    >
+      <Constelacion />
+      <div className="lve-sello mx-auto flex size-28 items-center justify-center rounded-full border-[6px] border-double border-sol" aria-hidden="true">
+        <Star className="size-14 fill-sol text-sol" />
+      </div>
+      <p className="a-mano mt-4 text-2xl text-sol">¡Lo lograste!</p>
+      <h2 id="premio-titulo" className="titulo-afiche mt-1 text-3xl text-tiza">
+        Ya tenés {premio.nombre.toLowerCase()}
+      </h2>
+      <p className="mt-2 text-sm text-tiza/85">Mostrá tu QR en la caja y es tuyo. Te descontamos {premio.estrellitas} estrellitas.</p>
+      <button
+        type="button"
+        onClick={() => {
+          dialogo.current?.close();
+          irAlQr();
+        }}
+        className="boton mt-5 w-full bg-sol text-tinta"
+      >
+        Ver mi QR
+      </button>
+      <button type="button" onClick={() => dialogo.current?.close()} className="mt-2 min-h-11 w-full text-sm font-semibold text-tiza/80 underline">
+        Después
+      </button>
+    </dialog>
+  );
+}
 
 function hoyDoble(r: Datos["reglas"], cumpleMes: string | null | undefined): "finde" | "cumple" | null {
   const ahora = new Date();
@@ -74,18 +121,35 @@ export function Estrellitas({ est, onCambio }: { est: Datos; onCambio: () => voi
   const [ganadas, setGanadas] = useState<number | null>(null);
   const previo = useRef(est.saldo);
   const [editando, setEditando] = useState(false);
-
-  // Si la caja le suma mientras mira la libreta: "+30" que aparece y se va.
+  const [sinPreguntar, setSinPreguntar] = useState(false);
   useEffect(() => {
-    const dif = est.saldo - previo.current;
+    try {
+      setSinPreguntar(localStorage.getItem(CLAVE_PREGUNTADO) !== "1");
+    } catch {}
+  }, []);
+  const noPreguntarMas = () => {
+    setSinPreguntar(false);
+    try {
+      localStorage.setItem(CLAVE_PREGUNTADO, "1");
+    } catch {}
+  };
+
+  const [premio, setPremio] = useState<ItemKiosco | null>(null);
+  // Si la caja le suma mientras mira la libreta: "+30" que aparece y se va.
+  // Y si con eso llegó a un premio nuevo, festejo grande.
+  useEffect(() => {
+    const antes = previo.current;
+    const dif = est.saldo - antes;
     previo.current = est.saldo;
     if (dif > 0) {
+      const nuevo = est.kiosco.filter((k) => k.estrellitas > antes && k.estrellitas <= est.saldo).sort((a, b) => b.estrellitas - a.estrellitas)[0];
+      if (nuevo) setPremio(nuevo);
       setGanadas(dif);
       vibrar([30, 40, 60]);
       const t = setTimeout(() => setGanadas(null), 3200);
       return () => clearTimeout(t);
     }
-  }, [est.saldo]);
+  }, [est.saldo, est.kiosco]);
 
   const kiosco = useMemo(() => [...est.kiosco].sort((a, b) => a.estrellitas - b.estrellitas), [est.kiosco]);
   const alcanzan = kiosco.filter((k) => k.estrellitas <= est.saldo);
@@ -153,10 +217,13 @@ export function Estrellitas({ est, onCambio }: { est: Datos; onCambio: () => voi
         ) : null}
 
         {alcanzan.length > 0 && (
-          <p className="mt-3 flex items-center gap-2 rounded-xl bg-tiza/10 px-3 py-2 text-sm text-tiza ring-1 ring-sol/40">
+          <div className="mt-3 flex items-center gap-2 rounded-xl bg-tiza/10 py-2 pr-2 pl-3 text-sm text-tiza ring-1 ring-sol/40">
             <Gift className="size-4 shrink-0 text-sol" aria-hidden="true" />
-            Ya podés canjear {alcanzan.length === 1 ? alcanzan[0].nombre.toLowerCase() : `${alcanzan.length} premios`}: mostrá tu QR en la caja.
-          </p>
+            <p className="flex-1">Ya podés canjear {alcanzan.length === 1 ? alcanzan[0].nombre.toLowerCase() : `${alcanzan.length} premios`}.</p>
+            <button type="button" onClick={irAlQr} className="min-h-10 shrink-0 rounded-lg bg-sol px-3 text-xs font-bold text-tinta">
+              Ver mi QR
+            </button>
+          </div>
         )}
 
         {est.proximo_vence && (
@@ -165,6 +232,22 @@ export function Estrellitas({ est, onCambio }: { est: Datos; onCambio: () => voi
           </p>
         )}
       </div>
+
+      {/* Primera vez: que cuente qué le gusta (sin eso no hay ofertas a su medida) */}
+      {!tieneGustos && sinPreguntar && (
+        <div className="lve-aparece rounded-3xl bg-sol/25 p-5 ring-1 ring-sol">
+          <p className="a-mano text-xl text-rojo">¿Cortado o latte?</p>
+          <p className="mt-1 text-sm font-semibold text-tinta">Contanos qué te gusta y te avisamos cuánto te falta para tenerlo gratis.</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => setEditando(true)} className="boton boton-verde flex-1">
+              Contar mis gustos
+            </button>
+            <button type="button" onClick={noPreguntarMas} className="min-h-11 px-3 text-sm font-semibold text-tinta-suave underline">
+              Ahora no
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Ofertas armadas con sus gustos */}
       {sugerencias.length > 0 && (
@@ -252,12 +335,15 @@ export function Estrellitas({ est, onCambio }: { est: Datos; onCambio: () => voi
         {r.cumple_doble ? " y en el mes de tu cumple" : ""}. Vencen a los {r.vence_meses} meses.
       </p>
 
+      {premio && <PremioAlcanzado premio={premio} onCerrar={() => setPremio(null)} />}
+
       {editando && (
         <EditorGustos
           gustos={gustos}
           onCerrar={() => setEditando(false)}
           onGuardado={() => {
             setEditando(false);
+            noPreguntarMas();
             onCambio();
           }}
         />
@@ -531,14 +617,13 @@ function Opcion({ activo, onClick, children }: { activo: boolean; onClick: () =>
 /** Estrellitas dibujadas con tiza en el fondo del pizarrón. */
 function Constelacion() {
   return (
-    <svg className="pointer-events-none absolute inset-0 -z-10 size-full opacity-30" aria-hidden="true">
+    <svg className="pointer-events-none absolute inset-0 -z-10 size-full opacity-25" aria-hidden="true">
       {[
-        [12, 18, 7],
-        [86, 14, 5],
-        [70, 62, 9],
-        [92, 80, 6],
-        [40, 88, 4],
-        [55, 30, 3],
+        [62, 16, 5],
+        [94, 40, 6],
+        [80, 28, 3],
+        [96, 92, 5],
+        [4, 96, 3],
       ].map(([x, y, s], i) => (
         <text key={i} x={`${x}%`} y={`${y}%`} fontSize={s * 3} fill="#f0b429" textAnchor="middle">
           ★
