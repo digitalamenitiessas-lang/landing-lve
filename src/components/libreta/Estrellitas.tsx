@@ -24,6 +24,7 @@ import {
   type Leche,
   type PlatoCarta,
 } from "./tipos";
+import { DibujoKiosco } from "./DibujosKiosco";
 
 const MULT: Record<string, string> = { "1": "", "1.5": "x1,5", "2": "x2" };
 const CLAVE_PREGUNTADO = "lve_gustos_preguntado";
@@ -50,7 +51,7 @@ function PremioAlcanzado({ premio, onCerrar }: { premio: ItemKiosco; onCerrar: (
     >
       <Constelacion />
       <div className="lve-sello mx-auto flex size-28 items-center justify-center rounded-full border-[6px] border-double border-sol" aria-hidden="true">
-        <Star className="size-14 fill-sol text-sol" />
+        <DibujoKiosco nombre={premio.nombre} className="h-16 w-auto text-sol" />
       </div>
       <p className="a-mano mt-4 text-2xl text-sol">¡Lo lograste!</p>
       <h2 id="premio-titulo" className="titulo-afiche mt-1 text-3xl text-tiza">
@@ -364,7 +365,12 @@ function Barra({ valor, total, oscuro }: { valor: number; total: number; oscuro?
 function Premio({ k, saldo }: { k: ItemKiosco; saldo: number }) {
   const listo = saldo >= k.estrellitas;
   return (
-    <li className={clsx("flex flex-col rounded-2xl p-3 ring-1", listo ? "bg-white ring-sol shadow-sm" : "bg-papel ring-tinta/10")}>
+    <li className={clsx("flex flex-col overflow-hidden rounded-2xl ring-1", listo ? "bg-white ring-sol shadow-sm" : "bg-papel ring-tinta/10")}>
+      <div className={clsx("pizarra flex h-20 items-center justify-center", listo ? "text-sol" : "text-tiza/80")}>
+        <DibujoKiosco nombre={k.nombre} className="h-16 w-auto" />
+        {listo && <span className="absolute top-2 right-2 rounded-full bg-sol px-2 py-0.5 text-[10px] font-bold text-tinta">¡Te alcanza!</span>}
+      </div>
+      <div className="flex flex-1 flex-col p-3">
       <p className={clsx("text-sm font-semibold", listo ? "text-tinta" : "text-tinta-suave")}>{k.nombre}</p>
       {k.descripcion && <p className="mt-0.5 line-clamp-2 text-[11px] text-tinta-suave">{k.descripcion}</p>}
       <p className="mt-auto flex items-center gap-1 pt-2 text-sm font-bold text-tinta">
@@ -380,6 +386,7 @@ function Premio({ k, saldo }: { k: ItemKiosco; saldo: number }) {
           <p className="mt-1 text-[11px] text-tinta-suave">Faltan {k.estrellitas - saldo}</p>
         </>
       )}
+      </div>
     </li>
   );
 }

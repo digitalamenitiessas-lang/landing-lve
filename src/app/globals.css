@@ -309,3 +309,15 @@ html[data-movimiento="pausado"] *::after {
 html:has([data-barra-total]) {
   scroll-padding-bottom: 7.5rem;
 }
+
+/* Humito de la taza en los dibujos de El Kiosco */
+.lve-humo {
+  animation: lve-humo 2.4s ease-in-out infinite;
+}
+@keyframes lve-humo {
+  0%, 100% { opacity: 0.35; transform: translateY(1px); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lve-humo { animation: none; }
+}
