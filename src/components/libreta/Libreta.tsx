@@ -16,6 +16,7 @@ import { Festejo } from "./Festejo";
 import { PublicacionDelMes, Redes } from "./Redes";
 import { AppYAvisos } from "./Avisos";
 import { TuPlan } from "./Club";
+import { Estrellitas } from "./Estrellitas";
 import { KitCreador, TuTrato } from "./Creador";
 import { Escuela } from "./Escuela";
 import {
@@ -352,6 +353,7 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
     return (
       <>
         <Carnet datos={datos} bloqueo={bloqueo} />
+        {datos.estrellitas && !bloqueo && <Estrellitas est={datos.estrellitas} onCambio={onRecargar} />}
         {datos.club && !bloqueo && <TuPlan club={datos.club} onCambio={onRecargar} />}
         <AppYAvisos />
         <Escuela conSesion />

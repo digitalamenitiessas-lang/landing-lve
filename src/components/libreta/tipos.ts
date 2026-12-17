@@ -54,7 +54,65 @@ export type DatosLibreta = {
   publicacion_mes?: { hecha: boolean; fecha: string | null; permalink: string | null };
   /** Solo egresados del Club. */
   club?: BeneficiosClub | null;
+  /** Estrellitas (puntos del Club) y El Kiosco. */
+  estrellitas?: Estrellitas | null;
 };
+
+/* --- Estrellitas y El Kiosco --- */
+export type TipoMovEstrellitas = "compra" | "bienvenida" | "extra" | "canje" | "ajuste";
+export const NOMBRE_MOV: Record<TipoMovEstrellitas, string> = {
+  compra: "Compra",
+  bienvenida: "Bienvenida",
+  extra: "Regalo",
+  canje: "Canje en El Kiosco",
+  ajuste: "Ajuste",
+};
+export type ItemKiosco = {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  productos: { id: string; nombre: string }[];
+  estrellitas: number;
+};
+export type MovEstrellitas = {
+  id: string;
+  tipo: TipoMovEstrellitas;
+  cantidad: number;
+  detalle: string | null;
+  sucursal: Sucursal | null;
+  anulado: boolean;
+  created_at: string;
+};
+export const LECHES = ["Entera", "Descremada", "Deslactosada", "Almendras"] as const;
+export type Leche = (typeof LECHES)[number];
+export type Gustos = {
+  favoritos: { id: string; nombre: string }[];
+  leche: Leche | null;
+  dulce_salado: "dulce" | "salado" | "los dos" | null;
+  nota: string | null;
+  actualizado_at: string | null;
+};
+export type SugerenciaKiosco = {
+  item_id: string;
+  item: string;
+  producto: string | null;
+  estrellitas: number;
+  faltan: number;
+  texto: string;
+  motivo: string | null;
+};
+export type Estrellitas = {
+  saldo: number;
+  proximo_vence: { fecha: string; cantidad: number } | null;
+  movimientos: MovEstrellitas[];
+  kiosco: ItemKiosco[];
+  reglas: { activo: boolean; pesos_por_estrellita: number; bienvenida: number; finde_doble: boolean; cumple_doble: boolean; vence_meses: number; multiplicador: number; plan: PlanId };
+  cumple_mes?: string | null;
+  favoritos?: { nombre: string; veces: number; elegido: boolean }[];
+  gustos?: Gustos | null;
+  sugerencias?: SugerenciaKiosco[];
+};
+export type PlatoCarta = { id: string; nombre: string; categoria: string };
 
 export const NOMBRE_CANJE: Record<TipoCanje, string> = {
   carta: "Plato a la carta",
