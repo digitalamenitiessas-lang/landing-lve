@@ -39,20 +39,23 @@ async function registrarSw(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
-async function suscribir(reg: ServiceWorkerRegistration): Promise<void> {
+async function suscribir(reg: ServiceWorkerRegistration): Promise<number> {
   const { clave } = await llamar<{ clave: string }>({ accion: "push_clave" });
   if (!clave) throw new Error("Los avisos no están disponibles todavía.");
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aUint8(clave) }));
-  await llamar({ accion: "push_alta", suscripcion: sub.toJSON() });
+  const r = await llamar<{ premio?: number }>({ accion: "push_alta", suscripcion: sub.toJSON() });
+  return Number(r.premio ?? 0);
 }
 
-export function AppYAvisos() {
+/** club: socio del Club (textos de estrellitas). premio: estrellitas por activarlos (0 si ya las ganó). */
+export function AppYAvisos({ club = false, premio = 0, onPremio }: { club?: boolean; premio?: number; onPremio?: () => void } = {}) {
   const [estado, setEstado] = useState<Estado>("cargando");
   const [instalar, setInstalar] = useState<EventoInstalar | null>(null);
   const [app, setApp] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [probado, setProbado] = useState(false);
+  const [ganadas, setGanadas] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -71,7 +74,10 @@ export function AppYAvisos() {
       else if (Notification.permission === "granted") {
         // Ya aceptó: se renueva la suscripción en silencio (por si cambió de celular o venció).
         const reg = await registrarSw();
-        if (reg) await suscribir(reg).catch(() => null);
+        if (reg) {
+          const g = await suscribir(reg).catch(() => 0);
+          if (g > 0) onPremio?.();
+        }
         e = "activos";
       } else e = "pedir";
       if (vivo) {
@@ -96,11 +102,15 @@ export function AppYAvisos() {
       }
       const reg = await registrarSw();
       if (!reg) throw new Error("Este navegador no permite avisos.");
-      await suscribir(reg);
+      const g = await suscribir(reg);
       await llamar({ accion: "push_prueba" }).catch(() => null);
       vibrar([30, 60, 30]);
       setEstado("activos");
       setProbado(true);
+      if (g > 0) {
+        setGanadas(g);
+        onPremio?.();
+      }
     } catch (err) {
       setError((err as Error).message || "No pudimos activar los avisos.");
     } finally {
@@ -121,6 +131,8 @@ export function AppYAvisos() {
   }
 
   if (estado === "cargando") return null;
+  // Socio con la libreta instalada y los avisos andando: no hay nada que hacer acá.
+  if (club && app && estado === "activos" && !probado && !error) return null;
 
   return (
     <section className="no-imprimir space-y-3 rounded-3xl bg-tinta p-5 text-tiza" aria-labelledby="app-avisos">
@@ -165,7 +177,16 @@ export function AppYAvisos() {
 
       {estado === "pedir" && (
         <div className="space-y-2">
-          <p className="text-sm">Te avisamos cuando se registra tu consumo, cuando se te vence una historia, cuando tenés un permiso del Director y cuando se renueva tu plato.</p>
+          {club && premio > 0 && (
+            <p className="flex items-center gap-2 rounded-2xl bg-sol px-3 py-2 text-sm font-bold text-tinta">
+              <span aria-hidden="true">⭐</span> Activalos y te regalamos {premio} estrellitas
+            </p>
+          )}
+          <p className="text-sm">
+            {club
+              ? "Te avisamos cuando sumás estrellitas, cuando te alcanza para un premio, antes de que se te venzan y cuando hay algo nuevo en LVE."
+              : "Te avisamos cuando se registra tu consumo, cuando se te vence una historia, cuando tenés un permiso del Director y cuando se renueva tu plato."}
+          </p>
           <button type="button" onClick={() => void activar()} disabled={ocupado} aria-busy={ocupado || undefined} className="boton boton-rojo w-full">
             <Bell className="size-4" aria-hidden="true" /> {ocupado ? "Activando…" : "Activar avisos"}
           </button>
@@ -175,7 +196,7 @@ export function AppYAvisos() {
       {estado === "activos" && (
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <CheckCircle2 className="size-4 text-sol" aria-hidden="true" />
-          {probado ? "¡Listo! Te mandamos un aviso de prueba." : "Avisos activados."}
+          {ganadas > 0 ? `¡Listo! Ganaste ${ganadas} estrellitas.` : probado ? "¡Listo! Te mandamos un aviso de prueba." : "Avisos activados."}
           {!probado && (
             <button type="button" onClick={() => void probar()} disabled={ocupado} className="min-h-10 font-semibold text-sol underline">
               Probar

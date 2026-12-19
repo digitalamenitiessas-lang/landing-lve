@@ -15,6 +15,7 @@ import { Carnet } from "./Carnet";
 import { Festejo } from "./Festejo";
 import { PublicacionDelMes, Redes } from "./Redes";
 import { AppYAvisos } from "./Avisos";
+import { CampanaMensajes, Constancia, Mensajes, TraeUnAmigo } from "./Comunidad";
 import { TuPlan } from "./Club";
 import { Estrellitas } from "./Estrellitas";
 import { KitCreador, TuTrato } from "./Creador";
@@ -349,13 +350,19 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
   );
 
   // Egresado del Club: su plan y lo que le queda este mes. Nada de publicaciones.
+  const com = datos.comunidad;
+  const fid = com?.fidelidad ?? null;
   if (perfil.tipo === "egresado") {
     return (
       <>
+        {com?.bandeja && <CampanaMensajes sinLeer={com.bandeja.sin_leer} />}
         <Carnet datos={datos} bloqueo={bloqueo} />
         {datos.estrellitas && !bloqueo && <Estrellitas est={datos.estrellitas} onCambio={onRecargar} />}
+        {fid?.racha && !bloqueo && <Constancia r={fid.racha} />}
+        <AppYAvisos club premio={fid && !fid.avisos_premiados ? fid.premio_avisos : 0} onPremio={onRecargar} />
+        {com && <Mensajes c={com} onCambio={onRecargar} />}
         {datos.club && !bloqueo && <TuPlan club={datos.club} onCambio={onRecargar} />}
-        <AppYAvisos />
+        {fid?.amigos && !bloqueo && <TraeUnAmigo a={fid.amigos} nombre={perfil.nombre.split(" ")[0] ?? perfil.nombre} />}
         <Escuela conSesion />
         <Aprender />
         {historial}
@@ -366,8 +373,10 @@ function Dentro({ datos, onRecargar, onSalir }: { datos: DatosLibreta; onRecarga
 
   return (
     <>
+      {com?.bandeja && <CampanaMensajes sinLeer={com.bandeja.sin_leer} />}
       <Carnet datos={datos} bloqueo={bloqueo} />
       <AppYAvisos />
+      {com && <Mensajes c={com} onCambio={onRecargar} />}
 
       {pendientes.some((c) => c.estado === "pendiente") && (
         <a href="#publicaciones" className="no-imprimir flex items-center gap-2 rounded-2xl bg-sol/30 px-4 py-3 text-sm font-semibold text-tinta ring-1 ring-sol">

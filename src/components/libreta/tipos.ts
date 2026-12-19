@@ -27,6 +27,7 @@ export type TarjetaRed = {
 };
 export type VerificacionCorta = { estado: "ok" | "revisar" | "sin_verificar"; motivo: string };
 export type DatosLibreta = {
+  comunidad?: Comunidad;
   perfil: {
     numero?: number;
     desde?: string;
@@ -242,3 +243,16 @@ export function vibrar(patron: number | number[]) {
 
 /** Plan pago elegido en /club: la libreta lo lee al entrar y abre el pago. */
 export const CLAVE_PLAN = "lve_club_plan";
+
+/* ------------------------------------------------------------------ */
+/* Comunidad: mensajes del Club, racha y Traé un amigo                 */
+/* ------------------------------------------------------------------ */
+
+export type ItemBandeja = { id: string; titulo: string; cuerpo: string; url: string | null; leido: boolean; fecha: string; del_equipo: boolean };
+export type Racha = { semanas: number; esta_semana: boolean; meta: number; faltan: number; premio: number };
+export type Amigos = { enlace: string; invitados: number; vinieron: number; premio: number };
+export type Comunidad = {
+  bandeja: { items: ItemBandeja[]; sin_leer: number } | null;
+  fidelidad: { racha: Racha | null; amigos: Amigos | null; premio_avisos: number; avisos_premiados: boolean } | null;
+  mails: boolean;
+};

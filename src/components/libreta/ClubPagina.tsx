@@ -202,6 +202,17 @@ function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void 
   const [cumple, setCumple] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Traé un amigo: /club?amigo=abcd1234 (se guarda por si recarga o vuelve más tarde).
+  const [amigo, setAmigo] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("amigo");
+    try {
+      if (q && /^[0-9a-f]{8}$/i.test(q)) localStorage.setItem("lve_amigo", q.toLowerCase());
+      setAmigo(localStorage.getItem("lve_amigo"));
+    } catch {
+      setAmigo(q);
+    }
+  }, []);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -209,7 +220,10 @@ function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void 
     setError(null);
     const limpio = email.trim().toLowerCase();
     try {
-      await llamar({ accion: "alta_club", nombre, email: limpio, telefono, dni, acepta, cumple });
+      await llamar({ accion: "alta_club", nombre, email: limpio, telefono, dni, acepta, cumple, amigo });
+      try {
+        localStorage.removeItem("lve_amigo");
+      } catch {}
       try {
         localStorage.setItem(CLAVE_EMAIL, limpio);
         if (plan) localStorage.setItem(CLAVE_PLAN, plan.id);
@@ -225,6 +239,11 @@ function Alta({ plan, onGratis }: { plan: PlanClub | null; onGratis: () => void 
   const campo = "h-12 w-full rounded-xl border-2 border-tinta/60 bg-white px-3 text-base";
   return (
     <form onSubmit={enviar} className="mx-auto max-w-md space-y-3 rounded-3xl bg-papel-claro p-6 shadow-sm ring-1 ring-tinta/10">
+      {amigo && (
+        <p className="lve-aparece rounded-2xl bg-sol/30 px-4 py-3 text-sm text-tinta ring-1 ring-sol">
+          <strong>Te invitó un amigo.</strong> Cuando vengas a LVE por primera vez, los dos ganan estrellitas de regalo.
+        </p>
+      )}
       {plan ? (
         <>
           <p className="flex items-center gap-2 text-sm font-semibold text-rojo">
