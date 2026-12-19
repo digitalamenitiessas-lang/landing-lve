@@ -130,12 +130,19 @@ export function AppYAvisos({ club = false, premio = 0, onPremio }: { club?: bool
     }
   }
 
+  // Llegó desde el mail ("Activar los avisos en mi libreta"): se lleva la tarjeta a la vista.
+  useEffect(() => {
+    if (estado === "cargando" || window.location.hash !== "#avisos") return;
+    const t = window.setTimeout(() => document.getElementById("avisos")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+    return () => window.clearTimeout(t);
+  }, [estado]);
+
   if (estado === "cargando") return null;
   // Socio con la libreta instalada y los avisos andando: no hay nada que hacer acá.
   if (club && app && estado === "activos" && !probado && !error) return null;
 
   return (
-    <section className="no-imprimir space-y-3 rounded-3xl bg-tinta p-5 text-tiza" aria-labelledby="app-avisos">
+    <section id="avisos" className="no-imprimir scroll-mt-4 space-y-3 rounded-3xl bg-tinta p-5 text-tiza" aria-labelledby="app-avisos">
       <h2 id="app-avisos" className="titulo-afiche text-xl text-sol">
         {app ? "Tu libreta, como app" : "Llevá tu libreta como app"}
       </h2>
